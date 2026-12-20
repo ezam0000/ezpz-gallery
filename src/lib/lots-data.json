@@ -90,28 +90,6 @@
   {
     "lot": 9,
     "lotCode": "LOT 09",
-    "id": "reflected",
-    "title": "reflected",
-    "strikeWord": null,
-    "image": "/posters/reflected.jpg",
-    "width": 1200,
-    "height": 1600,
-    "aspectRatio": 0.75
-  },
-  {
-    "lot": 10,
-    "lotCode": "LOT 10",
-    "id": "pine-trees",
-    "title": "pine trees",
-    "strikeWord": null,
-    "image": "/posters/pine-trees.jpg",
-    "width": 1200,
-    "height": 1600,
-    "aspectRatio": 0.75
-  },
-  {
-    "lot": 11,
-    "lotCode": "LOT 11",
     "id": "portrait",
     "title": "portrait",
     "strikeWord": null,
@@ -121,8 +99,8 @@
     "aspectRatio": 0.7013
   },
   {
-    "lot": 12,
-    "lotCode": "LOT 12",
+    "lot": 10,
+    "lotCode": "LOT 10",
     "id": "man-of-the-archive",
     "title": "man of the archive",
     "strikeWord": null,
@@ -132,8 +110,8 @@
     "aspectRatio": 0.6669
   },
   {
-    "lot": 13,
-    "lotCode": "LOT 13",
+    "lot": 11,
+    "lotCode": "LOT 11",
     "id": "punch",
     "title": "punch",
     "strikeWord": null,
@@ -143,19 +121,8 @@
     "aspectRatio": 0.6806
   },
   {
-    "lot": 14,
-    "lotCode": "LOT 14",
-    "id": "model-style",
-    "title": "model / style",
-    "strikeWord": null,
-    "image": "/posters/model-style.jpg",
-    "width": 1092,
-    "height": 1600,
-    "aspectRatio": 0.6825
-  },
-  {
-    "lot": 15,
-    "lotCode": "LOT 15",
+    "lot": 12,
+    "lotCode": "LOT 12",
     "id": "the-art-of-style",
     "title": "the art of style",
     "strikeWord": null,
@@ -165,8 +132,8 @@
     "aspectRatio": 0.8
   },
   {
-    "lot": 16,
-    "lotCode": "LOT 16",
+    "lot": 13,
+    "lotCode": "LOT 13",
     "id": "in-pieces",
     "title": "in pieces",
     "strikeWord": null,
@@ -176,8 +143,8 @@
     "aspectRatio": 0.707
   },
   {
-    "lot": 17,
-    "lotCode": "LOT 17",
+    "lot": 14,
+    "lotCode": "LOT 14",
     "id": "new-year-2026",
     "title": "new year 2026",
     "strikeWord": null,
@@ -187,19 +154,8 @@
     "aspectRatio": 0.7152
   },
   {
-    "lot": 18,
-    "lotCode": "LOT 18",
-    "id": "inflatable",
-    "title": "inflatable",
-    "strikeWord": null,
-    "image": "/posters/inflatable.jpg",
-    "width": 900,
-    "height": 1600,
-    "aspectRatio": 0.5625
-  },
-  {
-    "lot": 19,
-    "lotCode": "LOT 19",
+    "lot": 15,
+    "lotCode": "LOT 15",
     "id": "liquid-chrome",
     "title": "liquid chrome",
     "strikeWord": null,
@@ -209,8 +165,8 @@
     "aspectRatio": 0.8
   },
   {
-    "lot": 20,
-    "lotCode": "LOT 20",
+    "lot": 16,
+    "lotCode": "LOT 16",
     "id": "hyperbaroque",
     "title": "hyperbaroque",
     "strikeWord": null,
@@ -220,8 +176,8 @@
     "aspectRatio": 1.7778
   },
   {
-    "lot": 21,
-    "lotCode": "LOT 21",
+    "lot": 17,
+    "lotCode": "LOT 17",
     "id": "christmas-1965",
     "title": "christmas 1965",
     "strikeWord": null,
@@ -231,8 +187,8 @@
     "aspectRatio": 0.7144
   },
   {
-    "lot": 22,
-    "lotCode": "LOT 22",
+    "lot": 18,
+    "lotCode": "LOT 18",
     "id": "depoe-bay",
     "title": "depoe bay",
     "strikeWord": null,
@@ -242,19 +198,8 @@
     "aspectRatio": 0.5625
   },
   {
-    "lot": 23,
-    "lotCode": "LOT 23",
-    "id": "king-tides-i",
-    "title": "king tides i",
-    "strikeWord": null,
-    "image": "/posters/king-tides-i.jpg",
-    "width": 1600,
-    "height": 1280,
-    "aspectRatio": 1.25
-  },
-  {
-    "lot": 24,
-    "lotCode": "LOT 24",
+    "lot": 19,
+    "lotCode": "LOT 19",
     "id": "king-tides",
     "title": "king tides",
     "strikeWord": null,
@@ -264,8 +209,8 @@
     "aspectRatio": 1.25
   },
   {
-    "lot": 25,
-    "lotCode": "LOT 25",
+    "lot": 20,
+    "lotCode": "LOT 20",
     "id": "sunset-pool",
     "title": "sunset pool",
     "strikeWord": null,
@@ -275,8 +220,8 @@
     "aspectRatio": 0.8888
   },
   {
-    "lot": 26,
-    "lotCode": "LOT 26",
+    "lot": 21,
+    "lotCode": "LOT 21",
     "id": "vice-palms",
     "title": "vice palms",
     "strikeWord": null,
@@ -286,8 +231,8 @@
     "aspectRatio": 1.25
   },
   {
-    "lot": 27,
-    "lotCode": "LOT 27",
+    "lot": 22,
+    "lotCode": "LOT 22",
     "id": "linen-dancers",
     "title": "linen dancers",
     "strikeWord": null,
@@ -297,8 +242,8 @@
     "aspectRatio": 1.4995
   },
   {
-    "lot": 28,
-    "lotCode": "LOT 28",
+    "lot": 23,
+    "lotCode": "LOT 23",
     "id": "desert-pillars",
     "title": "desert pillars",
     "strikeWord": null,
@@ -308,8 +253,8 @@
     "aspectRatio": 1.4995
   },
   {
-    "lot": 29,
-    "lotCode": "LOT 29",
+    "lot": 24,
+    "lotCode": "LOT 24",
     "id": "winged-sails",
     "title": "winged sails",
     "strikeWord": null,
@@ -319,8 +264,8 @@
     "aspectRatio": 1.4995
   },
   {
-    "lot": 30,
-    "lotCode": "LOT 30",
+    "lot": 25,
+    "lotCode": "LOT 25",
     "id": "lilliput",
     "title": "lilliput",
     "strikeWord": null,
