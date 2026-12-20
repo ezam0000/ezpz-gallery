@@ -91,7 +91,7 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
           </nav>
         </header>
 
-        {/* Sotheby's 21-Lot Catalog Grid */}
+        {/* Sotheby's 30-Lot Catalog Grid */}
         <main id="work" className="gallery">
           <div className="lots">
             {lots.map((lot, idx) => {
