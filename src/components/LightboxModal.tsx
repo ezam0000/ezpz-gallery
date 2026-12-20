@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { Lot } from "@/lib/lots";
-import { PRINT_SIZES, formatPrice, type PrintSize } from "@/lib/pricing";
 import { LotTitle } from "./LotTitle";
 
 interface LightboxModalProps {
@@ -13,6 +12,50 @@ interface LightboxModalProps {
   onNext: () => void;
 }
 
+/*
+ * Wall-scale mapping for /wall-scale-room.jpg (1600×1100, orthographic front elevation).
+ * Visible wall: x −84" … +84" (168" wide); z −4" … +111.5" (115.5" tall). 1" = 9.5238 px.
+ */
+const WALL = {
+  leftIn: -84,
+  widthIn: 168,
+  topIn: 111.5,
+  heightIn: 115.5,
+  posterCenterXIn: 24,
+  eyeLevelIn: 58,
+};
+
+export function wallPrintSize(aspect: number): { w: number; h: number } {
+  if (aspect < 0.9) {
+    let w = 24;
+    let h = 24 / aspect;
+    if (h > 36) {
+      h = 36;
+      w = 36 * aspect;
+    }
+    return { w, h };
+  }
+  if (aspect <= 1.7) return { w: 36, h: 36 / aspect };
+  return { w: 56, h: 56 / aspect };
+}
+
+function wallOverlayStyle(lot: Lot): CSSProperties {
+  const aspect = lot.aspectRatio || lot.width / lot.height;
+  const { w, h } = wallPrintSize(aspect);
+  const left = ((WALL.posterCenterXIn - w / 2 - WALL.leftIn) / WALL.widthIn) * 100;
+  const top = ((WALL.topIn - (WALL.eyeLevelIn + h / 2)) / WALL.heightIn) * 100;
+  return {
+    left: `${left}%`,
+    top: `${top}%`,
+    width: `${(w / WALL.widthIn) * 100}%`,
+    height: `${(h / WALL.heightIn) * 100}%`,
+  };
+}
+
+function fmtIn(n: number): string {
+  return String(Math.round(n));
+}
+
 export function LightboxModal({
   lot,
   totalLots,
@@ -20,8 +63,8 @@ export function LightboxModal({
   onPrev,
   onNext,
 }: LightboxModalProps) {
-  const [selectedSize, setSelectedSize] = useState<PrintSize>(PRINT_SIZES[0]);
   const [mode, setMode] = useState<"inspect" | "order" | "done">("inspect");
+  const [view, setView] = useState<"art" | "wall">("art");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [orderRef, setOrderRef] = useState<string | null>(null);
@@ -83,7 +126,6 @@ export function LightboxModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lotId: lot.id,
-          sizeId: selectedSize.id,
           ...form,
         }),
       });
@@ -107,8 +149,9 @@ export function LightboxModal({
     }
   };
 
-  const formattedPrice = formatPrice(selectedSize.priceUsd);
   const pad = (n: number) => String(n).padStart(2, "0");
+  const aspect = lot.aspectRatio || lot.width / lot.height;
+  const size = wallPrintSize(aspect);
 
   return (
     <div
@@ -144,9 +187,23 @@ export function LightboxModal({
       </header>
 
       {mode === "inspect" ? (
-        <div className="vw-main">
+        <div className={`vw-main ${view === "wall" ? "is-wall" : ""}`}>
           <div className="vw-art" onClick={onClose}>
-            <img src={lot.image} alt={lot.title} onClick={(e) => e.stopPropagation()} />
+            {view === "art" ? (
+              <img src={lot.image} alt={lot.title} onClick={(e) => e.stopPropagation()} />
+            ) : (
+              <figure className="vw-room-wrap" onClick={(e) => e.stopPropagation()}>
+                <div className="vw-room">
+                  <img className="vw-room-bg" src="/wall-scale-room.jpg" alt="Gallery wall beside a standard 80 inch door" />
+                  <div className="vw-frame" style={wallOverlayStyle(lot)}>
+                    <img src={lot.image} alt={`${lot.title} shown to scale on the wall`} />
+                  </div>
+                </div>
+                <figcaption className="vw-scale">
+                  SCALE · {fmtIn(size.w)}×{fmtIn(size.h)}" PRINT BESIDE 80" DOOR
+                </figcaption>
+              </figure>
+            )}
           </div>
 
           <div className="vw-dock" onClick={(e) => e.stopPropagation()}>
@@ -158,24 +215,25 @@ export function LightboxModal({
               </h2>
             </div>
 
-            <div className="vw-sizes" role="radiogroup" aria-label="Print size">
-              {PRINT_SIZES.map((sz) => {
-                const active = sz.id === selectedSize.id;
-                const price = formatPrice(sz.priceUsd);
-                return (
-                  <button
-                    key={sz.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    className={`vw-pill ${active ? "is-active" : ""}`}
-                    onClick={() => setSelectedSize(sz)}
-                  >
-                    <span>{sz.label}</span>
-                    {price && <span className="vw-pill-price">{price}</span>}
-                  </button>
-                );
-              })}
+            <div className="vw-toggle" role="tablist" aria-label="View">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "art"}
+                className={`vw-seg ${view === "art" ? "is-active" : ""}`}
+                onClick={() => setView("art")}
+              >
+                ART
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "wall"}
+                className={`vw-seg ${view === "wall" ? "is-active" : ""}`}
+                onClick={() => setView("wall")}
+              >
+                ON WALL
+              </button>
             </div>
 
             <button type="button" className="btn btn-primary vw-order-btn" onClick={() => setMode("order")}>
@@ -203,11 +261,6 @@ export function LightboxModal({
                 </div>
 
                 <form className="order-form" onSubmit={handleOrderSubmit}>
-                  <div className="order-summary">
-                    <span>{selectedSize.label}</span>
-                    {formattedPrice && <span>{formattedPrice}</span>}
-                  </div>
-
                   <input
                     className="field"
                     type="text"
@@ -275,6 +328,7 @@ export function LightboxModal({
                       onChange={(e) => setForm({ ...form, countryCode: e.target.value.toUpperCase() })}
                     />
                   </div>
+
 
                   {error && <div className="form-err">{error}</div>}
 

@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     const countryCode = typeof body.countryCode === "string" ? body.countryCode.trim() || "US" : "US";
 
     const lot = getLotById(lotId);
-    const size = getPrintSize(sizeId);
+    const size = getPrintSize(sizeId || "18x24");
 
     if (!lot || !size) {
       return NextResponse.json({ ok: false, error: "Invalid lot or size." }, { status: 400 });
