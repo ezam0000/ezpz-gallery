@@ -21,8 +21,6 @@ export function LightboxModal({
   onNext,
 }: LightboxModalProps) {
   const [selectedSize, setSelectedSize] = useState<PrintSize>(PRINT_SIZES[0]);
-  const [zoomed, setZoomed] = useState(false);
-  const [pan, setPan] = useState({ x: 50, y: 50 });
   const [mode, setMode] = useState<"inspect" | "order" | "done">("inspect");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,27 +38,39 @@ export function LightboxModal({
   });
 
   useEffect(() => {
-    setZoomed(false);
     setMode("inspect");
     setError(null);
     setOrderRef(null);
   }, [lot.id]);
 
+  // Lock page scroll while the viewer is open; restore on close.
   useEffect(() => {
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = "hidden";
+    html.style.overflow = "hidden";
+    return () => {
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
+    };
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        if (mode === "order") setMode("inspect");
+        else onClose();
+        return;
+      }
       if (mode === "inspect") {
         if (e.key === "ArrowLeft") onPrev();
         if (e.key === "ArrowRight") onNext();
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [mode, onClose, onPrev, onNext]);
 
   const handleOrderSubmit = async (e: React.FormEvent) => {
@@ -98,250 +108,197 @@ export function LightboxModal({
   };
 
   const formattedPrice = formatPrice(selectedSize.priceUsd);
+  const pad = (n: number) => String(n).padStart(2, "0");
 
   return (
     <div
-      className="modal-backdrop"
+      className="viewer"
       role="dialog"
       aria-modal="true"
       aria-label={`${lot.lotCode} ${lot.title}`}
       onClick={onClose}
     >
-      <div className="lightbox" onClick={(e) => e.stopPropagation()}>
-        <svg className="bracket b-tl"><use href="#ezpz-bracket" /></svg>
-        <svg className="bracket b-tr"><use href="#ezpz-bracket" /></svg>
-        <svg className="bracket b-bl"><use href="#ezpz-bracket" /></svg>
-        <svg className="bracket b-br"><use href="#ezpz-bracket" /></svg>
+      {/* Pinned top bar — never scrolls out of view */}
+      <header className="vw-top" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="vw-back" onClick={onClose} aria-label="Back to gallery">
+          <span aria-hidden="true">←</span>
+          <span className="vw-back-short">BACK</span>
+          <span className="vw-back-long">BACK TO GALLERY</span>
+        </button>
 
-        <div className="lb-top">
-          <div className="lb-nav-group">
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Previous lot"
-              onClick={onPrev}
-            >
-              <svg width="16" height="16"><use href="#ezpz-prev" /></svg>
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Next lot"
-              onClick={onNext}
-            >
-              <svg width="16" height="16"><use href="#ezpz-next" /></svg>
-            </button>
-            <span className="lb-counter">
-              {String(lot.lot).padStart(2, "0")} / {String(totalLots).padStart(2, "0")}
-            </span>
-          </div>
-
-          <div className="lb-nav-group">
-            <button
-              type="button"
-              className={`icon-btn ${zoomed ? "is-hover" : ""}`}
-              aria-label={zoomed ? "Reset zoom" : "Zoom artwork"}
-              onClick={() => setZoomed((z) => !z)}
-            >
-              <svg width="16" height="16"><use href="#ezpz-loupe" /></svg>
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Close"
-              onClick={onClose}
-            >
-              <svg width="16" height="16"><use href="#ezpz-close" /></svg>
-            </button>
-          </div>
+        <div className="vw-nav">
+          <button type="button" className="vw-arrow" aria-label="Previous lot" onClick={onPrev}>
+            ‹
+          </button>
+          <span className="vw-counter">
+            {pad(lot.lot)} / {pad(totalLots)}
+          </span>
+          <button type="button" className="vw-arrow" aria-label="Next lot" onClick={onNext}>
+            ›
+          </button>
         </div>
 
-        <div className="lb-body">
-          <div
-            className={`lb-art ${zoomed ? "is-zoomed" : ""}`}
-            onClick={() => setZoomed((z) => !z)}
-            onMouseMove={(e) => {
-              if (!zoomed) return;
-              const rect = e.currentTarget.getBoundingClientRect();
-              const x = ((e.clientX - rect.left) / rect.width) * 100;
-              const y = ((e.clientY - rect.top) / rect.height) * 100;
-              setPan({ x, y });
-            }}
-          >
-            <div className="lb-frame">
-              <img
-                src={lot.image}
-                alt={lot.title}
-                style={
-                  zoomed
-                    ? { transformOrigin: `${pan.x}% ${pan.y}%`, transform: "scale(1.75)" }
-                    : undefined
-                }
-              />
-            </div>
+        <button type="button" className="vw-close" aria-label="Close" onClick={onClose}>
+          ×
+        </button>
+      </header>
+
+      {mode === "inspect" ? (
+        <div className="vw-main">
+          <div className="vw-art" onClick={onClose}>
+            <img src={lot.image} alt={lot.title} onClick={(e) => e.stopPropagation()} />
           </div>
 
-          <div className="lb-side">
-            <div className="lot-meta">
-              <span className="lot-no">{lot.lotCode}</span>
-              <h2 className="lb-title">
+          <div className="vw-dock" onClick={(e) => e.stopPropagation()}>
+            <div className="vw-title-row">
+              <span className="vw-lot">{lot.lotCode}</span>
+              <span className="vw-dot" aria-hidden="true">·</span>
+              <h2 className="vw-title">
                 <LotTitle lot={lot} />
               </h2>
             </div>
 
-            {mode === "inspect" && (
-              <>
-                <div className="size-group" role="radiogroup" aria-label="Print size">
-                  {PRINT_SIZES.map((sz) => {
-                    const active = sz.id === selectedSize.id;
-                    const price = formatPrice(sz.priceUsd);
-                    return (
-                      <button
-                        key={sz.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        className={`btn btn-size ${active ? "is-active" : ""}`}
-                        onClick={() => setSelectedSize(sz)}
-                      >
-                        <svg className="g"><use href="#ezpz-diamond" /></svg>
-                        <span>
-                          {sz.label}
-                          {price ? ` — ${price}` : ""}
-                        </span>
-                        <svg className="g"><use href="#ezpz-diamond" /></svg>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {formattedPrice && <div className="lb-price">{formattedPrice}</div>}
-
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => setMode("order")}
-                >
-                  <svg className="g"><use href="#ezpz-diamond" /></svg>
-                  ORDER PRINT
-                  <svg className="g"><use href="#ezpz-diamond" /></svg>
-                </button>
-              </>
-            )}
-
-            {mode === "order" && (
-              <form className="order-form" onSubmit={handleOrderSubmit}>
-                <div className="order-summary">
-                  <span>{selectedSize.label}</span>
-                  {formattedPrice && <span>{formattedPrice}</span>}
-                </div>
-
-                <input
-                  className="field"
-                  type="text"
-                  placeholder="NAME"
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                />
-                <input
-                  className="field"
-                  type="email"
-                  placeholder="EMAIL"
-                  required
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                />
-                <input
-                  className="field"
-                  type="text"
-                  placeholder="STREET ADDRESS"
-                  required
-                  value={form.line1}
-                  onChange={(e) => setForm({ ...form, line1: e.target.value })}
-                />
-                <div className="field-row">
-                  <input
-                    className="field"
-                    type="text"
-                    placeholder="CITY"
-                    required
-                    value={form.city}
-                    onChange={(e) => setForm({ ...form, city: e.target.value })}
-                  />
-                  <input
-                    className="field"
-                    type="text"
-                    placeholder="STATE"
-                    value={form.state}
-                    onChange={(e) => setForm({ ...form, state: e.target.value })}
-                  />
-                </div>
-                <div className="field-row">
-                  <input
-                    className="field"
-                    type="text"
-                    placeholder="POSTAL"
-                    required
-                    value={form.postalCode}
-                    onChange={(e) => setForm({ ...form, postalCode: e.target.value })}
-                  />
-                  <input
-                    className="field"
-                    type="text"
-                    placeholder="COUNTRY (US)"
-                    maxLength={2}
-                    required
-                    value={form.countryCode}
-                    onChange={(e) =>
-                      setForm({ ...form, countryCode: e.target.value.toUpperCase() })
-                    }
-                  />
-                </div>
-
-                {error && <div className="form-err">{error}</div>}
-
-                <div className="form-actions">
+            <div className="vw-sizes" role="radiogroup" aria-label="Print size">
+              {PRINT_SIZES.map((sz) => {
+                const active = sz.id === selectedSize.id;
+                const price = formatPrice(sz.priceUsd);
+                return (
                   <button
+                    key={sz.id}
                     type="button"
-                    className="btn btn-sm"
-                    onClick={() => setMode("inspect")}
+                    role="radio"
+                    aria-checked={active}
+                    className={`vw-pill ${active ? "is-active" : ""}`}
+                    onClick={() => setSelectedSize(sz)}
                   >
-                    <svg className="g"><use href="#ezpz-diamond" /></svg>
-                    BACK
-                    <svg className="g"><use href="#ezpz-diamond" /></svg>
+                    <span>{sz.label}</span>
+                    {price && <span className="vw-pill-price">{price}</span>}
                   </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary"
-                    disabled={submitting}
-                  >
+                );
+              })}
+            </div>
+
+            <button type="button" className="btn btn-primary vw-order-btn" onClick={() => setMode("order")}>
+              <svg className="g"><use href="#ezpz-diamond" /></svg>
+              ORDER PRINT
+              <svg className="g"><use href="#ezpz-diamond" /></svg>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="vw-sheet" onClick={onClose}>
+          <div className="vw-sheet-inner" onClick={(e) => e.stopPropagation()}>
+            {mode === "order" ? (
+              <>
+                <button type="button" className="vw-back vw-back-art" onClick={() => setMode("inspect")}>
+                  <span aria-hidden="true">←</span> BACK TO ART
+                </button>
+
+                <div className="vw-title-row">
+                  <span className="vw-lot">{lot.lotCode}</span>
+                  <span className="vw-dot" aria-hidden="true">·</span>
+                  <h2 className="vw-title">
+                    <LotTitle lot={lot} />
+                  </h2>
+                </div>
+
+                <form className="order-form" onSubmit={handleOrderSubmit}>
+                  <div className="order-summary">
+                    <span>{selectedSize.label}</span>
+                    {formattedPrice && <span>{formattedPrice}</span>}
+                  </div>
+
+                  <input
+                    className="field"
+                    type="text"
+                    placeholder="NAME"
+                    autoComplete="name"
+                    required
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  />
+                  <input
+                    className="field"
+                    type="email"
+                    placeholder="EMAIL"
+                    autoComplete="email"
+                    required
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  />
+                  <input
+                    className="field"
+                    type="text"
+                    placeholder="STREET ADDRESS"
+                    autoComplete="street-address"
+                    required
+                    value={form.line1}
+                    onChange={(e) => setForm({ ...form, line1: e.target.value })}
+                  />
+                  <div className="field-row">
+                    <input
+                      className="field"
+                      type="text"
+                      placeholder="CITY"
+                      autoComplete="address-level2"
+                      required
+                      value={form.city}
+                      onChange={(e) => setForm({ ...form, city: e.target.value })}
+                    />
+                    <input
+                      className="field"
+                      type="text"
+                      placeholder="STATE"
+                      autoComplete="address-level1"
+                      value={form.state}
+                      onChange={(e) => setForm({ ...form, state: e.target.value })}
+                    />
+                  </div>
+                  <div className="field-row">
+                    <input
+                      className="field"
+                      type="text"
+                      placeholder="POSTAL"
+                      autoComplete="postal-code"
+                      required
+                      value={form.postalCode}
+                      onChange={(e) => setForm({ ...form, postalCode: e.target.value })}
+                    />
+                    <input
+                      className="field"
+                      type="text"
+                      placeholder="COUNTRY (US)"
+                      autoComplete="country"
+                      maxLength={2}
+                      required
+                      value={form.countryCode}
+                      onChange={(e) => setForm({ ...form, countryCode: e.target.value.toUpperCase() })}
+                    />
+                  </div>
+
+                  {error && <div className="form-err">{error}</div>}
+
+                  <button type="submit" className="btn btn-primary vw-order-btn" disabled={submitting}>
                     <svg className="g"><use href="#ezpz-diamond" /></svg>
                     {submitting ? "SENDING" : "CONFIRM"}
                     <svg className="g"><use href="#ezpz-diamond" /></svg>
                   </button>
-                </div>
-              </form>
-            )}
-
-            {mode === "done" && (
-              <div className="order-done">
+                </form>
+              </>
+            ) : (
+              <div className="order-done vw-done">
                 <div className="lot-no">{orderMsg}</div>
                 <div className="order-ref">{orderRef}</div>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={onClose}
-                >
+                <button type="button" className="btn btn-sm" onClick={onClose}>
                   <svg className="g"><use href="#ezpz-diamond" /></svg>
-                  CLOSE
+                  BACK TO GALLERY
                   <svg className="g"><use href="#ezpz-diamond" /></svg>
                 </button>
               </div>
             )}
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

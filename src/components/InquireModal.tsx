@@ -11,14 +11,19 @@ export function InquireModal({ onClose }: { onClose: () => void }) {
   const [refCode, setRefCode] = useState<string | null>(null);
 
   useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const body = document.body;
+    const html = document.documentElement;
+    const prevBody = body.style.overflow;
+    const prevHtml = html.style.overflow;
+    body.style.overflow = "hidden";
+    html.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = prev;
+      body.style.overflow = prevBody;
+      html.style.overflow = prevHtml;
       window.removeEventListener("keydown", onKey);
     };
   }, [onClose]);
@@ -48,69 +53,78 @@ export function InquireModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="modal-backdrop"
+      className="viewer"
       role="dialog"
       aria-modal="true"
       aria-label="Inquire"
       onClick={onClose}
     >
-      <div className="inquire-box" onClick={(e) => e.stopPropagation()}>
-        <svg className="bracket b-tl"><use href="#ezpz-bracket" /></svg>
-        <svg className="bracket b-tr"><use href="#ezpz-bracket" /></svg>
-        <svg className="bracket b-bl"><use href="#ezpz-bracket" /></svg>
-        <svg className="bracket b-br"><use href="#ezpz-bracket" /></svg>
+      <header className="vw-top" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="vw-back" onClick={onClose} aria-label="Back to gallery">
+          <span aria-hidden="true">←</span>
+          <span className="vw-back-short">BACK</span>
+          <span className="vw-back-long">BACK TO GALLERY</span>
+        </button>
+        <img className="chop-sm" src="/assets/ezpz-chop-ink.png" alt="EZPZ" />
+        <button type="button" className="vw-close" aria-label="Close" onClick={onClose}>
+          ×
+        </button>
+      </header>
 
-        <div className="lb-top">
-          <img className="chop-sm" src="/assets/ezpz-chop-ink.png" alt="EZPZ" />
-          <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
-            <svg width="16" height="16"><use href="#ezpz-close" /></svg>
-          </button>
+      <div className="vw-sheet" onClick={onClose}>
+        <div className="vw-sheet-inner" onClick={(e) => e.stopPropagation()}>
+          {refCode ? (
+            <div className="order-done vw-done">
+              <div className="lot-no">INQUIRY RECEIVED</div>
+              <div className="order-ref">{refCode}</div>
+              <button type="button" className="btn btn-sm" onClick={onClose}>
+                <svg className="g"><use href="#ezpz-diamond" /></svg>
+                BACK TO GALLERY
+                <svg className="g"><use href="#ezpz-diamond" /></svg>
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="vw-title-row">
+                <h2 className="vw-title">inquire</h2>
+              </div>
+              <form className="order-form" onSubmit={handleSubmit}>
+                <input
+                  className="field"
+                  type="text"
+                  placeholder="NAME"
+                  autoComplete="name"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <input
+                  className="field"
+                  type="email"
+                  placeholder="EMAIL"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+                <textarea
+                  className="field field-area"
+                  placeholder="LOT / EDITION / NOTE"
+                  rows={4}
+                  required
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+                {error && <div className="form-err">{error}</div>}
+                <button type="submit" className="btn btn-primary vw-order-btn" disabled={submitting}>
+                  <svg className="g"><use href="#ezpz-diamond" /></svg>
+                  {submitting ? "SENDING" : "SEND"}
+                  <svg className="g"><use href="#ezpz-diamond" /></svg>
+                </button>
+              </form>
+            </>
+          )}
         </div>
-
-        {refCode ? (
-          <div className="order-done" style={{ padding: "24px 0 8px" }}>
-            <div className="lot-no">INQUIRY RECEIVED</div>
-            <div className="order-ref">{refCode}</div>
-            <button type="button" className="btn btn-sm" onClick={onClose}>
-              <svg className="g"><use href="#ezpz-diamond" /></svg>
-              CLOSE
-              <svg className="g"><use href="#ezpz-diamond" /></svg>
-            </button>
-          </div>
-        ) : (
-          <form className="order-form" onSubmit={handleSubmit}>
-            <input
-              className="field"
-              type="text"
-              placeholder="NAME"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <input
-              className="field"
-              type="email"
-              placeholder="EMAIL"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <textarea
-              className="field field-area"
-              placeholder="LOT / EDITION / NOTE"
-              rows={4}
-              required
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-            {error && <div className="form-err">{error}</div>}
-            <button type="submit" className="btn btn-primary" disabled={submitting}>
-              <svg className="g"><use href="#ezpz-diamond" /></svg>
-              {submitting ? "SENDING" : "SEND"}
-              <svg className="g"><use href="#ezpz-diamond" /></svg>
-            </button>
-          </form>
-        )}
       </div>
     </div>
   );
