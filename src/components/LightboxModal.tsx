@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Lot } from "@/lib/lots";
 import { LotTitle } from "./LotTitle";
-import { ArWallViewer } from "./ArWallViewer";
+import { ArWallViewer, type ArLaunchMode, type ArWallViewerHandle } from "./ArWallViewer";
 
 export type ViewerTab = "art" | "wall" | "ar";
 
@@ -56,10 +56,6 @@ function wallOverlayStyle(lot: Lot): CSSProperties {
   };
 }
 
-function fmtIn(n: number): string {
-  return String(Math.round(n));
-}
-
 export function LightboxModal({
   lot,
   totalLots,
@@ -70,6 +66,10 @@ export function LightboxModal({
 }: LightboxModalProps) {
   const [mode, setMode] = useState<"inspect" | "order" | "done">("inspect");
   const [view, setView] = useState<ViewerTab>(initialView);
+  const [arLaunchMode, setArLaunchMode] = useState<ArLaunchMode>("desktop");
+  const [qrOpen, setQrOpen] = useState(false);
+  const arRef = useRef<ArWallViewerHandle | null>(null);
+  const handleLaunchMode = useCallback((m: ArLaunchMode) => setArLaunchMode(m), []);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [orderRef, setOrderRef] = useState<string | null>(null);
@@ -89,7 +89,12 @@ export function LightboxModal({
     setMode("inspect");
     setError(null);
     setOrderRef(null);
+    setQrOpen(false);
   }, [lot.id]);
+
+  useEffect(() => {
+    setQrOpen(false);
+  }, [view]);
 
   // Lock page scroll while the viewer is open; restore on close.
   useEffect(() => {
@@ -155,9 +160,6 @@ export function LightboxModal({
   };
 
   const pad = (n: number) => String(n).padStart(2, "0");
-  const aspect = lot.aspectRatio || lot.width / lot.height;
-  const size = wallPrintSize(aspect);
-
   return (
     <div
       className="viewer"
@@ -170,8 +172,6 @@ export function LightboxModal({
       <header className="vw-top" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="vw-back" onClick={onClose} aria-label="Back to gallery">
           <span aria-hidden="true">←</span>
-          <span className="vw-back-short">BACK</span>
-          <span className="vw-back-long">BACK TO GALLERY</span>
         </button>
 
         <div className="vw-nav">
@@ -197,66 +197,72 @@ export function LightboxModal({
             {view === "art" ? (
               <img src={lot.image} alt={lot.title} onClick={(e) => e.stopPropagation()} />
             ) : view === "wall" ? (
-              <figure className="vw-room-wrap" onClick={(e) => e.stopPropagation()}>
+              <div className="vw-room-wrap" onClick={(e) => e.stopPropagation()}>
                 <div className="vw-room">
-                  <img className="vw-room-bg" src="/wall-scale-room.jpg" alt="Gallery wall beside a standard 80 inch door" />
+                  <img className="vw-room-bg" src="/wall-scale-room.jpg" alt={`${lot.title} on a wall beside a standard door`} />
                   <div className="vw-frame" style={wallOverlayStyle(lot)}>
                     <img src={lot.image} alt={`${lot.title} shown to scale on the wall`} />
                   </div>
                 </div>
-                <figcaption className="vw-scale">
-                  SCALE · {fmtIn(size.w)}×{fmtIn(size.h)}" PRINT BESIDE 80" DOOR
-                </figcaption>
-              </figure>
+              </div>
             ) : (
-              <ArWallViewer lot={lot} widthIn={size.w} heightIn={size.h} />
+              <ArWallViewer ref={arRef} lot={lot} onLaunchMode={handleLaunchMode} qrOpen={qrOpen} />
             )}
           </div>
 
           <div className="vw-dock" onClick={(e) => e.stopPropagation()}>
-            <div className="vw-title-row">
-              <span className="vw-lot">{lot.lotCode}</span>
-              <span className="vw-dot" aria-hidden="true">·</span>
+            <div className="vw-meta">
               <h2 className="vw-title">
                 <LotTitle lot={lot} />
               </h2>
+
+              <div className="vw-switch" role="tablist" aria-label="View">
+                {(["art", "wall", "ar"] as ViewerTab[]).map((tab) => (
+                  <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={view === tab}
+                    className={`vw-switch-item ${view === tab ? "is-active" : ""}`}
+                    onClick={() => setView(tab)}
+                  >
+                    {tab.toUpperCase()}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="vw-toggle" role="tablist" aria-label="View">
+            {view !== "ar" ? (
+              <button type="button" className="btn btn-primary vw-action" onClick={() => setMode("order")}>
+                ORDER PRINT
+              </button>
+            ) : arLaunchMode === "quicklook" ? (
+              <a
+                rel="ar"
+                href={`/ar/${lot.id}.usdz#allowsContentScaling=0`}
+                className="btn btn-primary vw-action"
+              >
+                <img src={lot.image} alt="" className="vw-ar-ql-img" />
+                PLACE ON WALL
+              </a>
+            ) : arLaunchMode === "modelviewer" ? (
               <button
                 type="button"
-                role="tab"
-                aria-selected={view === "art"}
-                className={`vw-seg ${view === "art" ? "is-active" : ""}`}
-                onClick={() => setView("art")}
+                className="btn btn-primary vw-action"
+                onClick={() => arRef.current?.activateAR()}
               >
-                ART
+                PLACE ON WALL
               </button>
+            ) : (
               <button
                 type="button"
-                role="tab"
-                aria-selected={view === "wall"}
-                className={`vw-seg ${view === "wall" ? "is-active" : ""}`}
-                onClick={() => setView("wall")}
+                className="btn btn-primary vw-action"
+                aria-pressed={qrOpen}
+                onClick={() => setQrOpen((v) => !v)}
               >
-                ON WALL
+                PLACE ON WALL
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={view === "ar"}
-                className={`vw-seg ${view === "ar" ? "is-active" : ""}`}
-                onClick={() => setView("ar")}
-              >
-                AR
-              </button>
-            </div>
-
-            <button type="button" className="btn btn-primary vw-order-btn" onClick={() => setMode("order")}>
-              <svg className="g"><use href="#ezpz-diamond" /></svg>
-              ORDER PRINT
-              <svg className="g"><use href="#ezpz-diamond" /></svg>
-            </button>
+            )}
           </div>
         </div>
       ) : (
@@ -269,8 +275,6 @@ export function LightboxModal({
                 </button>
 
                 <div className="vw-title-row">
-                  <span className="vw-lot">{lot.lotCode}</span>
-                  <span className="vw-dot" aria-hidden="true">·</span>
                   <h2 className="vw-title">
                     <LotTitle lot={lot} />
                   </h2>
@@ -349,9 +353,7 @@ export function LightboxModal({
                   {error && <div className="form-err">{error}</div>}
 
                   <button type="submit" className="btn btn-primary vw-order-btn" disabled={submitting}>
-                    <svg className="g"><use href="#ezpz-diamond" /></svg>
                     {submitting ? "SENDING" : "CONFIRM"}
-                    <svg className="g"><use href="#ezpz-diamond" /></svg>
                   </button>
                 </form>
               </>
@@ -360,9 +362,7 @@ export function LightboxModal({
                 <div className="lot-no">{orderMsg}</div>
                 <div className="order-ref">{orderRef}</div>
                 <button type="button" className="btn btn-sm" onClick={onClose}>
-                  <svg className="g"><use href="#ezpz-diamond" /></svg>
                   BACK TO GALLERY
-                  <svg className="g"><use href="#ezpz-diamond" /></svg>
                 </button>
               </div>
             )}

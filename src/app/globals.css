@@ -1673,3 +1673,188 @@ button {
     gap: 40px;
   }
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   MUSEUM MINIMALISM PASS — see UI_GUIDELINES.md
+   No diamonds, no captions, no pill tracks, one button per viewer state.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Red diamond bullets removed everywhere */
+.lot-no::before,
+.vw-lot::before {
+  content: none;
+  display: none;
+}
+.btn .g {
+  display: none;
+}
+
+/* Viewer top bar: ← · 02 / 25 · × */
+.vw-back {
+  font-size: 24px;
+  font-weight: 400;
+  padding: 0 12px;
+}
+.vw-back > span[aria-hidden] {
+  font-size: 24px;
+}
+.vw-back-art {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+}
+.vw-back-art > span[aria-hidden] {
+  font-size: 20px;
+}
+
+/* Dock: one row (title left, ART WALL AR right) + one button */
+.vw-dock {
+  gap: 14px;
+  padding: 14px 20px max(18px, env(safe-area-inset-bottom, 0px));
+}
+.vw-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+.vw-meta .vw-title {
+  font-size: 26px;
+  line-height: 1.05;
+  flex: 1 1 auto;
+}
+.vw-switch {
+  flex: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 18px;
+}
+.vw-switch-item {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 6px 0;
+  margin: 0;
+  min-height: 32px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--pewter, #8a8880);
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.vw-switch-item:hover {
+  color: var(--ink);
+}
+.vw-switch-item.is-active {
+  color: var(--ink);
+  font-weight: 700;
+  border-bottom-color: var(--ink);
+}
+.vw-action {
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 20px;
+  text-decoration: none;
+}
+
+/* Stages: pure image, no captions */
+.vw-room-wrap {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.vw-room {
+  max-height: 100%;
+}
+.vw-ar-wrap {
+  gap: 0;
+}
+.vw-ar-loading {
+  display: none;
+}
+model-viewer::part(default-ar-button) {
+  display: none !important;
+}
+
+/* Desktop QR handoff: bare code, centred on the stage */
+.vw-ar-qr {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    url("/assets/concrete.png"),
+    linear-gradient(180deg, #eceae4 0%, #e4e1da 100%);
+  background-size: 512px 512px, 100% 100%;
+}
+.vw-ar-qr svg {
+  display: block;
+  width: min(240px, 60vw);
+  height: auto;
+}
+
+@media (max-width: 767px) {
+  .vw-art:has(.vw-room-wrap),
+  .vw-art:has(.vw-ar-wrap) {
+    padding: 14px 12px;
+  }
+}
+
+@media (min-width: 768px) {
+  .vw-dock {
+    gap: 28px;
+    max-width: 440px;
+    width: 100%;
+  }
+  .vw-meta {
+    align-items: baseline;
+    gap: 20px;
+  }
+  .vw-meta .vw-title {
+    font-size: 48px;
+  }
+  .vw-switch {
+    gap: 22px;
+  }
+}
+
+/* Desktop: keep the right column wide enough that gothic titles never break mid-word */
+@media (min-width: 768px) {
+  .vw-main,
+  .vw-main.is-wall,
+  .vw-main.is-ar {
+    grid-template-columns: minmax(0, 1.7fr) minmax(400px, 0.9fr);
+  }
+  .vw-dock {
+    max-width: 460px;
+  }
+  .vw-meta .vw-title,
+  .vw-title {
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: manual;
+  }
+}
+
+@media (min-width: 768px) {
+  .vw-main,
+  .vw-main.is-wall,
+  .vw-main.is-ar {
+    grid-template-columns: minmax(0, 1.45fr) minmax(470px, 1fr);
+  }
+  .vw-dock {
+    max-width: 520px;
+  }
+}

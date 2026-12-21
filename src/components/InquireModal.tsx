@@ -62,8 +62,6 @@ export function InquireModal({ onClose }: { onClose: () => void }) {
       <header className="vw-top" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="vw-back" onClick={onClose} aria-label="Back to gallery">
           <span aria-hidden="true">←</span>
-          <span className="vw-back-short">BACK</span>
-          <span className="vw-back-long">BACK TO GALLERY</span>
         </button>
         <img className="chop-sm" src="/assets/ezpz-chop-ink.png" alt="EZPZ" />
         <button type="button" className="vw-close" aria-label="Close" onClick={onClose}>
@@ -78,9 +76,7 @@ export function InquireModal({ onClose }: { onClose: () => void }) {
               <div className="lot-no">INQUIRY RECEIVED</div>
               <div className="order-ref">{refCode}</div>
               <button type="button" className="btn btn-sm" onClick={onClose}>
-                <svg className="g"><use href="#ezpz-diamond" /></svg>
                 BACK TO GALLERY
-                <svg className="g"><use href="#ezpz-diamond" /></svg>
               </button>
             </div>
           ) : (
@@ -117,9 +113,7 @@ export function InquireModal({ onClose }: { onClose: () => void }) {
                 />
                 {error && <div className="form-err">{error}</div>}
                 <button type="submit" className="btn btn-primary vw-order-btn" disabled={submitting}>
-                  <svg className="g"><use href="#ezpz-diamond" /></svg>
                   {submitting ? "SENDING" : "SEND"}
-                  <svg className="g"><use href="#ezpz-diamond" /></svg>
                 </button>
               </form>
             </>

@@ -86,14 +86,10 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
           />
           <nav className="mast-nav" aria-label="Primary">
             <a className="btn btn-nav current" href="#work">
-              <svg className="g"><use href="#ezpz-diamond" /></svg>
               WORK
-              <svg className="g"><use href="#ezpz-diamond" /></svg>
             </a>
             <a className="btn btn-nav" href="#process">
-              <svg className="g"><use href="#ezpz-diamond" /></svg>
               PROCESS
-              <svg className="g"><use href="#ezpz-diamond" /></svg>
             </a>
             <a
               className="btn btn-nav"
@@ -103,9 +99,7 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
                 setInquireOpen(true);
               }}
             >
-              <svg className="g"><use href="#ezpz-diamond" /></svg>
               INQUIRE
-              <svg className="g"><use href="#ezpz-diamond" /></svg>
             </a>
           </nav>
         </header>
@@ -155,9 +149,7 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
                       className="btn btn-sm"
                       onClick={() => openLot(idx)}
                     >
-                      <svg className="g"><use href="#ezpz-diamond" /></svg>
                       VIEW
-                      <svg className="g"><use href="#ezpz-diamond" /></svg>
                     </button>
                   </div>
                 </article>
@@ -195,9 +187,7 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
             className="btn"
             onClick={() => setInquireOpen(true)}
           >
-            <svg className="g"><use href="#ezpz-diamond" /></svg>
             INQUIRE
-            <svg className="g"><use href="#ezpz-diamond" /></svg>
           </button>
         </footer>
       </div>
