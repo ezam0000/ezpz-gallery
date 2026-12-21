@@ -6,6 +6,8 @@ the main page must follow them. When in doubt, remove rather than add.
 ## Viewer (when a piece is opened)
 
 1. **Zero helper / instructional copy.**
+   - Sole exception: the one-time, auto-dismissing gesture hint on a visitor's first
+     focused-viewer visit (see "Mobile-first gestural navigation" below).
    - No subtitles, scale notes, hints, badges, captions, or extra footer text.
    - Never write things like "TRUE SCALE · 24×34"", "DRAG TO INSPECT",
      "SCALE · … PRINT BESIDE 80" DOOR", "tap to…", "scan on phone…".
@@ -24,7 +26,8 @@ the main page must follow them. When in doubt, remove rather than add.
      - Camera denied: one line "Camera access required", one `TRY AGAIN` button, `←` back.
    - Never stack two buttons.
 4. **Layout — top bar (single pinned row, hairline bottom border):**
-   - `←` on the left, `‹ 02 / 25 ›` in the centre, `×` on the right. Nothing else.
+   - `←` on the left, the bare counter `02 / 24` in the centre, `×` on the right. Nothing else.
+   - No `‹` / `›` arrow buttons beside the counter (removed — navigation is gestural).
 5. **Layout — stage (the majority of the screen):**
    - ART: the pure artwork. WALL: the pure 3D room with the door. AR: the pure 3D framed model.
    - No captions, no subtitles, no floating buttons inside the stage.
@@ -51,3 +54,24 @@ the main page must follow them. When in doubt, remove rather than add.
   and exactly one primary button in the viewer.
 - Look at the screenshots yourself and remove anything that is not the art, the title,
   the switcher, the single button, or navigation.
+
+
+## Mobile-first gestural navigation
+
+- **Navigation is gestural.** In ART and WALL, swipe left → next lot, swipe right → previous
+  lot, swipe down (≥ 80px) → close. The artwork follows the finger (translate + subtle fade /
+  scale), axis-locked so horizontal and vertical swipes never fight, and snaps back smoothly
+  when the gesture is cancelled. Threshold: ≥ 55px or a fast flick (> 0.35 px/ms).
+- **AR is never hijacked.** Swipe navigation is disabled in AR and during the camera session,
+  so 3D drag / pinch and camera placement keep working.
+- **≥ 44×44px touch target floor** for every control: top-bar `←` and `×` (48×48), the
+  `ART  WALL  AR` switcher, `UNFRAMED | FRAMED`, `← BACK TO ART`, `ORDER PRINT`,
+  `PLACE ON WALL`, `CONFIRM`. Targets may grow invisibly; the visuals stay quiet.
+- **Desktop mouse:** subtle edge zones (≥ 56×56) at the left/right of the stage fade in on
+  hover, only under `(hover: hover) and (pointer: fine)`. Keyboard `←` / `→` / `Esc` still work.
+  Mobile stays pure swipe — no edge arrows.
+- **One-time gesture hint ("tutorial"):** shown only on the first focused-viewer visit,
+  remembered in `localStorage` key `ezpz_gesture_hint_v1`. Dark frosted-glass pill in the lower
+  third of the stage with a minimal sliding touch-dot cue, `SWIPE FOR NEXT` and a tiny
+  `PULL DOWN TO CLOSE`. `pointer-events: none`, so the first swipe passes straight through.
+  Fades out after ~3.2s or the moment the user touches, and never returns afterwards.

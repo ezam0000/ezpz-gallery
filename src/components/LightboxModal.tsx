@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type TouchEvent as ReactTouchEvent } from "react";
 import type { Lot } from "@/lib/lots";
 import { LotTitle } from "./LotTitle";
 import { ArWallViewer } from "./ArWallViewer";
@@ -21,6 +21,8 @@ interface LightboxModalProps {
  * Wall-scale mapping for /wall-scale-room.jpg (1600×1100, orthographic front elevation).
  * Visible wall: x −84" … +84" (168" wide); z −4" … +111.5" (115.5" tall). 1" = 9.5238 px.
  */
+const HINT_KEY = "ezpz_gesture_hint_v1";
+
 const WALL = {
   leftIn: -84,
   widthIn: 168,
@@ -73,6 +75,209 @@ export function LightboxModal({
   const [orderRef, setOrderRef] = useState<string | null>(null);
   const [orderMsg, setOrderMsg] = useState<string>("REQUEST RECEIVED");
   const [finish, setFinish] = useState<"unframed" | "framed">("unframed");
+
+  // ── Mobile-first gestures (ART + WALL only; AR keeps its own drag / pinch) ──
+  const swipeEnabled = mode === "inspect" && view !== "ar" && !cameraOpen;
+  const [drag, setDrag] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [anim, setAnim] = useState<"none" | "snap" | "exit" | "enter">("none");
+  const [hintVisible, setHintVisible] = useState(false);
+  const gesture = useRef<{
+    id: number;
+    x0: number;
+    y0: number;
+    t0: number;
+    axis: "h" | "v" | null;
+    lastX: number;
+    lastT: number;
+    vx: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClick = useRef(false);
+  const busy = useRef(false);
+  const timers = useRef<number[]>([]);
+  const enterDir = useRef<0 | 1 | -1>(0);
+
+  const later = (fn: () => void, ms: number) => {
+    const id = window.setTimeout(fn, ms);
+    timers.current.push(id);
+    return id;
+  };
+  useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
+
+  const dismissHint = () => {
+    setHintVisible(false);
+    try {
+      window.localStorage.setItem(HINT_KEY, "1");
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  // One-time gesture hint on the very first focused-viewer visit.
+  useEffect(() => {
+    let seen = false;
+    try {
+      seen = window.localStorage.getItem(HINT_KEY) === "1";
+    } catch {
+      seen = true;
+    }
+    if (seen) return;
+    setHintVisible(true);
+    const id = window.setTimeout(() => {
+      setHintVisible(false);
+      try {
+        window.localStorage.setItem(HINT_KEY, "1");
+      } catch {
+        /* storage unavailable */
+      }
+    }, 3200);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // After a swipe navigates, slide the incoming artwork in from the opposite edge.
+  useEffect(() => {
+    const dir = enterDir.current;
+    if (!dir) return;
+    enterDir.current = 0;
+    const w = window.innerWidth;
+    setAnim("none");
+    setDrag({ x: dir * w * 0.6, y: 0 });
+    const raf = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        setAnim("enter");
+        setDrag({ x: 0, y: 0 });
+        busy.current = false;
+      });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [lot.id]);
+
+  const snapBack = () => {
+    setAnim("snap");
+    setDrag({ x: 0, y: 0 });
+  };
+
+  const commitSwipe = (dir: 1 | -1) => {
+    // dir = 1 → next (content leaves to the left), dir = -1 → previous
+    busy.current = true;
+    setAnim("exit");
+    setDrag({ x: -dir * window.innerWidth, y: 0 });
+    later(() => {
+      enterDir.current = dir;
+      if (dir === 1) onNext();
+      else onPrev();
+      // Safety: if the lot did not change for any reason, reset.
+      later(() => {
+        if (busy.current && enterDir.current) {
+          enterDir.current = 0;
+          busy.current = false;
+          setAnim("none");
+          setDrag({ x: 0, y: 0 });
+        }
+      }, 400);
+    }, 200);
+  };
+
+  const onTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (hintVisible) dismissHint();
+    if (!swipeEnabled || busy.current || e.touches.length !== 1) {
+      gesture.current = null;
+      return;
+    }
+    const t = e.touches[0];
+    const now = performance.now();
+    gesture.current = {
+      id: t.identifier,
+      x0: t.clientX,
+      y0: t.clientY,
+      t0: now,
+      axis: null,
+      lastX: t.clientX,
+      lastT: now,
+      vx: 0,
+      moved: false,
+    };
+    setAnim("none");
+  };
+
+  const onTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    if (!g || !swipeEnabled) return;
+    if (e.touches.length !== 1) {
+      // A second finger (pinch) cancels the swipe.
+      gesture.current = null;
+      snapBack();
+      return;
+    }
+    const t = e.touches[0];
+    const dx = t.clientX - g.x0;
+    const dy = t.clientY - g.y0;
+    if (!g.axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      g.axis = Math.abs(dx) > Math.abs(dy) ? "h" : "v";
+      g.moved = true;
+      suppressClick.current = true;
+    }
+    const now = performance.now();
+    if (g.axis === "h") {
+      const dt = now - g.lastT;
+      if (dt > 0) g.vx = (t.clientX - g.lastX) / dt;
+      g.lastX = t.clientX;
+      g.lastT = now;
+      setDrag({ x: dx, y: 0 });
+    } else if (dy > 0) {
+      setDrag({ x: 0, y: dy });
+    } else {
+      setDrag({ x: 0, y: 0 });
+    }
+  };
+
+  const onTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
+    const g = gesture.current;
+    gesture.current = null;
+    if (!g) return;
+    if (g.moved) {
+      suppressClick.current = true;
+      window.setTimeout(() => {
+        suppressClick.current = false;
+      }, 350);
+    }
+    if (!g.axis || !swipeEnabled) {
+      snapBack();
+      return;
+    }
+    const t = e.changedTouches[0];
+    const dx = t ? t.clientX - g.x0 : drag.x;
+    const dy = t ? t.clientY - g.y0 : drag.y;
+    const elapsed = Math.max(1, performance.now() - g.t0);
+    if (g.axis === "h") {
+      const v = Math.abs(g.vx) > 0.01 ? g.vx : dx / elapsed;
+      const flick = Math.abs(v) > 0.35 && Math.abs(dx) > 18 && Math.sign(v) === Math.sign(dx);
+      if (Math.abs(dx) >= 55 || flick) commitSwipe(dx < 0 ? 1 : -1);
+      else snapBack();
+    } else {
+      if (dy >= 80) {
+        busy.current = true;
+        setAnim("exit");
+        setDrag({ x: 0, y: window.innerHeight });
+        later(() => onClose(), 220);
+      } else snapBack();
+    }
+  };
+
+  const onTouchCancel = () => {
+    gesture.current = null;
+    snapBack();
+  };
+
+  const stageClickCapture = (e: React.MouseEvent) => {
+    if (suppressClick.current) {
+      e.stopPropagation();
+      e.preventDefault();
+      suppressClick.current = false;
+    }
+  };
 
   const [form, setForm] = useState({
     name: "",
@@ -173,15 +378,9 @@ export function LightboxModal({
         </button>
 
         <div className="vw-nav">
-          <button type="button" className="vw-arrow" aria-label="Previous lot" onClick={onPrev}>
-            ‹
-          </button>
           <span className="vw-counter">
             {pad(lot.lot)} / {pad(totalLots)}
           </span>
-          <button type="button" className="vw-arrow" aria-label="Next lot" onClick={onNext}>
-            ›
-          </button>
         </div>
 
         <button type="button" className="vw-close" aria-label="Close" onClick={onClose}>
@@ -191,7 +390,30 @@ export function LightboxModal({
 
       {mode === "inspect" ? (
         <div className={`vw-main ${view === "wall" ? "is-wall" : ""} ${view === "ar" ? "is-ar" : ""}`}>
-          <div className="vw-art" onClick={onClose}>
+          <div
+            className={`vw-art ${swipeEnabled ? "is-swipeable" : ""}`}
+            onClick={onClose}
+            onClickCapture={stageClickCapture}
+            onPointerDown={() => {
+              if (hintVisible) dismissHint();
+            }}
+            onTouchStart={onTouchStart}
+            onTouchMove={onTouchMove}
+            onTouchEnd={onTouchEnd}
+            onTouchCancel={onTouchCancel}
+            data-swipe-stage="true"
+          >
+            <div
+              className={`vw-swipe is-${anim}`}
+              style={
+                swipeEnabled || anim !== "none"
+                  ? {
+                      transform: `translate3d(${drag.x}px, ${drag.y}px, 0) scale(${1 - Math.min(0.06, drag.y / 2400)})`,
+                      opacity: 1 - Math.min(0.55, Math.abs(drag.x) / 900 + drag.y / 700),
+                    }
+                  : undefined
+              }
+            >
             {view === "art" ? (
               <img
                 src={lot.image}
@@ -220,6 +442,47 @@ export function LightboxModal({
               </div>
             ) : (
               <ArWallViewer lot={lot} />
+            )}
+            </div>
+
+            {swipeEnabled && (
+              <>
+                <button
+                  type="button"
+                  className="vw-edge vw-edge-prev"
+                  aria-label="Previous lot"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onPrev();
+                  }}
+                >
+                  <span aria-hidden="true">‹</span>
+                </button>
+                <button
+                  type="button"
+                  className="vw-edge vw-edge-next"
+                  aria-label="Next lot"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onNext();
+                  }}
+                >
+                  <span aria-hidden="true">›</span>
+                </button>
+              </>
+            )}
+
+            {hintVisible && view !== "ar" && (
+              <div className="vw-hint" aria-hidden="true">
+                <div className="vw-hint-track">
+                  <span className="vw-hint-chev vw-hint-chev-l">‹</span>
+                  <span className="vw-hint-rail" />
+                  <span className="vw-hint-dot" />
+                  <span className="vw-hint-chev vw-hint-chev-r">›</span>
+                </div>
+                <div className="vw-hint-main">SWIPE FOR NEXT</div>
+                <div className="vw-hint-sub">PULL DOWN TO CLOSE</div>
+              </div>
             )}
           </div>
 

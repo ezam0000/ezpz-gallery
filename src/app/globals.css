@@ -2106,3 +2106,255 @@ img.art-protect {
   font-weight: 700;
   border-bottom-color: var(--ink);
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   MOBILE-FIRST GESTURAL VIEWER — see UI_GUIDELINES.md
+   Arrow-free header · ≥44px touch targets · swipe navigation · one-time hint
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Touch target floor: every viewer control is at least 44×44px */
+.vw-top .vw-back,
+.vw-top .vw-close {
+  min-width: 48px;
+  min-height: 48px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  justify-content: center;
+}
+.vw-switch {
+  align-items: center;
+  gap: 4px;
+}
+.vw-switch-item {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 0;
+  position: relative;
+}
+.vw-switch-item.is-active::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 10px;
+  height: 1px;
+  background: var(--ink);
+}
+.order-finish {
+  align-items: center;
+  gap: 6px;
+}
+.order-finish-item {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 0;
+  position: relative;
+}
+.order-finish-item.is-active::after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 10px;
+  height: 1px;
+  background: var(--ink);
+}
+.vw-back-art {
+  min-height: 44px;
+  min-width: 44px;
+}
+.vw-action,
+.vw-order-btn,
+.vw-done .btn {
+  min-height: 46px;
+}
+
+/* Swipe stage: the browser never claims the gesture; JS decides the axis */
+.vw-art {
+  position: relative;
+}
+.vw-art.is-swipeable {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.vw-swipe {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+}
+.vw-swipe.is-snap {
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vw-swipe.is-exit {
+  transition:
+    transform 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.vw-swipe.is-enter {
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .vw-swipe.is-snap,
+  .vw-swipe.is-exit,
+  .vw-swipe.is-enter {
+    transition-duration: 0.01s;
+  }
+}
+
+/* Desktop mouse users: quiet edge zones that fade in on hover */
+.vw-edge {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 768px) {
+  .vw-edge {
+    position: absolute;
+    top: 50%;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 88px;
+    margin-top: -44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 30px;
+    font-weight: 300;
+    line-height: 1;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+  }
+  .vw-edge-prev {
+    left: 8px;
+  }
+  .vw-edge-next {
+    right: 8px;
+  }
+  .vw-art:hover .vw-edge,
+  .vw-edge:focus-visible {
+    opacity: 0.45;
+  }
+  .vw-edge:hover {
+    opacity: 0.9;
+  }
+}
+
+/* One-time gesture hint: dark frosted glass, never blocks the first swipe */
+.vw-hint {
+  position: absolute;
+  left: 50%;
+  top: 66%;
+  z-index: 6;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 14px 22px 13px;
+  border-radius: 18px;
+  background: rgba(16, 16, 15, 0.62);
+  -webkit-backdrop-filter: blur(16px) saturate(1.1);
+  backdrop-filter: blur(16px) saturate(1.1);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  color: #f6f4ee;
+  animation: vw-hint-life 3.2s ease both;
+}
+.vw-hint-track {
+  position: relative;
+  width: 96px;
+  height: 22px;
+}
+.vw-hint-rail {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 50%;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(246, 244, 238, 0.05), rgba(246, 244, 238, 0.45), rgba(246, 244, 238, 0.05));
+}
+.vw-hint-dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 10px 3px rgba(255, 255, 255, 0.45);
+  animation: vw-hint-glide 1.5s cubic-bezier(0.45, 0, 0.2, 1) infinite;
+}
+.vw-hint-chev {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-54%);
+  font-family: var(--mono);
+  font-size: 16px;
+  line-height: 1;
+  color: rgba(246, 244, 238, 0.55);
+}
+.vw-hint-chev-l {
+  left: 0;
+  animation: vw-hint-chev 1.5s ease-in-out infinite;
+}
+.vw-hint-chev-r {
+  right: 0;
+  opacity: 0.3;
+}
+.vw-hint-main {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.vw-hint-sub {
+  font-family: var(--mono);
+  font-size: 8.5px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: rgba(246, 244, 238, 0.62);
+  white-space: nowrap;
+}
+@keyframes vw-hint-life {
+  0% { opacity: 0; transform: translate(-50%, calc(-50% + 6px)); }
+  10% { opacity: 1; transform: translate(-50%, -50%); }
+  84% { opacity: 1; transform: translate(-50%, -50%); }
+  100% { opacity: 0; transform: translate(-50%, -50%); }
+}
+@keyframes vw-hint-glide {
+  0% { transform: translateX(30px); opacity: 0; }
+  18% { opacity: 1; }
+  70% { transform: translateX(-30px); opacity: 1; }
+  100% { transform: translateX(-34px); opacity: 0; }
+}
+@keyframes vw-hint-chev {
+  0%, 100% { opacity: 0.25; }
+  60% { opacity: 0.8; }
+}
