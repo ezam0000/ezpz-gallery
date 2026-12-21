@@ -3,10 +3,14 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { Lot } from "@/lib/lots";
 import { LotTitle } from "./LotTitle";
+import { ArWallViewer } from "./ArWallViewer";
+
+export type ViewerTab = "art" | "wall" | "ar";
 
 interface LightboxModalProps {
   lot: Lot;
   totalLots: number;
+  initialView?: ViewerTab;
   onClose: () => void;
   onPrev: () => void;
   onNext: () => void;
@@ -59,12 +63,13 @@ function fmtIn(n: number): string {
 export function LightboxModal({
   lot,
   totalLots,
+  initialView = "art",
   onClose,
   onPrev,
   onNext,
 }: LightboxModalProps) {
   const [mode, setMode] = useState<"inspect" | "order" | "done">("inspect");
-  const [view, setView] = useState<"art" | "wall">("art");
+  const [view, setView] = useState<ViewerTab>(initialView);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [orderRef, setOrderRef] = useState<string | null>(null);
@@ -187,11 +192,11 @@ export function LightboxModal({
       </header>
 
       {mode === "inspect" ? (
-        <div className={`vw-main ${view === "wall" ? "is-wall" : ""}`}>
+        <div className={`vw-main ${view === "wall" ? "is-wall" : ""} ${view === "ar" ? "is-ar" : ""}`}>
           <div className="vw-art" onClick={onClose}>
             {view === "art" ? (
               <img src={lot.image} alt={lot.title} onClick={(e) => e.stopPropagation()} />
-            ) : (
+            ) : view === "wall" ? (
               <figure className="vw-room-wrap" onClick={(e) => e.stopPropagation()}>
                 <div className="vw-room">
                   <img className="vw-room-bg" src="/wall-scale-room.jpg" alt="Gallery wall beside a standard 80 inch door" />
@@ -203,6 +208,8 @@ export function LightboxModal({
                   SCALE · {fmtIn(size.w)}×{fmtIn(size.h)}" PRINT BESIDE 80" DOOR
                 </figcaption>
               </figure>
+            ) : (
+              <ArWallViewer lot={lot} widthIn={size.w} heightIn={size.h} />
             )}
           </div>
 
@@ -233,6 +240,15 @@ export function LightboxModal({
                 onClick={() => setView("wall")}
               >
                 ON WALL
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={view === "ar"}
+                className={`vw-seg ${view === "ar" ? "is-active" : ""}`}
+                onClick={() => setView("ar")}
+              >
+                AR
               </button>
             </div>
 

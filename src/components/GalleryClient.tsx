@@ -1,18 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Lot } from "@/lib/lots";
 import { GothicSymbols } from "./GothicSymbols";
 import { LotTitle } from "./LotTitle";
 import { TimelapsePlayer } from "./TimelapsePlayer";
-import { LightboxModal } from "./LightboxModal";
+import { LightboxModal, type ViewerTab } from "./LightboxModal";
 import { InquireModal } from "./InquireModal";
 
 export function GalleryClient({ lots }: { lots: Lot[] }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [initialView, setInitialView] = useState<ViewerTab>("art");
   const [inquireOpen, setInquireOpen] = useState(false);
 
-  const openLot = (idx: number) => setActiveIndex(idx);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const lotParam = params.get("lot");
+    if (!lotParam) return;
+    const num = Number.parseInt(lotParam, 10);
+    const idx = Number.isFinite(num)
+      ? lots.findIndex((l) => l.lot === num)
+      : lots.findIndex((l) => l.id === lotParam);
+    if (idx >= 0) {
+      const viewParam = params.get("view");
+      setInitialView(viewParam === "ar" || viewParam === "wall" ? viewParam : "art");
+      setActiveIndex(idx);
+    }
+  }, [lots]);
+
+  const openLot = (idx: number) => {
+    setInitialView("art");
+    setActiveIndex(idx);
+  };
   const closeLot = () => setActiveIndex(null);
   const prevLot = () =>
     setActiveIndex((i) => (i === null ? null : (i - 1 + lots.length) % lots.length));
@@ -187,6 +206,7 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
         <LightboxModal
           lot={lots[activeIndex]}
           totalLots={lots.length}
+          initialView={initialView}
           onClose={closeLot}
           onPrev={prevLot}
           onNext={nextLot}
