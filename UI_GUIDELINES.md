@@ -15,9 +15,13 @@ the main page must follow them. When in doubt, remove rather than add.
    - ART mode: the single button is `ORDER PRINT`.
    - WALL mode: the single button is `ORDER PRINT`.
    - AR mode: the single button is `PLACE ON WALL`.
-     - iPhone Safari / Brave: it is `<a rel="ar" href="/ar/<slug>.usdz#allowsContentScaling=0">` (native ARKit Quick Look).
-     - Android (WebXR / Scene Viewer): it calls `model-viewer`'s `activateAR()`.
-     - Desktop: it toggles a bare inline QR code on the stage (no label, no card chrome, no second button).
+     - Every device (iPhone Safari / Brave, Android Chrome, desktop): it opens the
+       in-browser live camera AR session (`CameraArViewer`) — the framed print over the
+       rear-camera feed. Never link to `.usdz`, never use `rel="ar"`, `ios-src`, or
+       Quick Look / Scene Viewer handoffs (they trigger file downloads on iOS Brave).
+     - Camera session chrome: translucent dark-glass `←` (left) and `×` (right) on top,
+       one hairline scale slider `− —— ＋` with a tiny `RESET` at the bottom. Nothing else.
+     - Camera denied: one line "Camera access required", one `TRY AGAIN` button, `←` back.
    - Never stack two buttons.
 4. **Layout — top bar (single pinned row, hairline bottom border):**
    - `←` on the left, `‹ 02 / 25 ›` in the centre, `×` on the right. Nothing else.

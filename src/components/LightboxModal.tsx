@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { Lot } from "@/lib/lots";
 import { LotTitle } from "./LotTitle";
-import { ArWallViewer, type ArLaunchMode, type ArWallViewerHandle } from "./ArWallViewer";
+import { ArWallViewer } from "./ArWallViewer";
+import { CameraArViewer } from "./CameraArViewer";
 
 export type ViewerTab = "art" | "wall" | "ar";
 
@@ -66,10 +67,7 @@ export function LightboxModal({
 }: LightboxModalProps) {
   const [mode, setMode] = useState<"inspect" | "order" | "done">("inspect");
   const [view, setView] = useState<ViewerTab>(initialView);
-  const [arLaunchMode, setArLaunchMode] = useState<ArLaunchMode>("desktop");
-  const [qrOpen, setQrOpen] = useState(false);
-  const arRef = useRef<ArWallViewerHandle | null>(null);
-  const handleLaunchMode = useCallback((m: ArLaunchMode) => setArLaunchMode(m), []);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [orderRef, setOrderRef] = useState<string | null>(null);
@@ -89,12 +87,8 @@ export function LightboxModal({
     setMode("inspect");
     setError(null);
     setOrderRef(null);
-    setQrOpen(false);
+    setCameraOpen(false);
   }, [lot.id]);
-
-  useEffect(() => {
-    setQrOpen(false);
-  }, [view]);
 
   // Lock page scroll while the viewer is open; restore on close.
   useEffect(() => {
@@ -113,6 +107,7 @@ export function LightboxModal({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        if (cameraOpen) return; // the camera session handles its own Escape
         if (mode === "order") setMode("inspect");
         else onClose();
         return;
@@ -124,7 +119,7 @@ export function LightboxModal({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, onClose, onPrev, onNext]);
+  }, [mode, cameraOpen, onClose, onPrev, onNext]);
 
   const handleOrderSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -206,7 +201,7 @@ export function LightboxModal({
                 </div>
               </div>
             ) : (
-              <ArWallViewer ref={arRef} lot={lot} onLaunchMode={handleLaunchMode} qrOpen={qrOpen} />
+              <ArWallViewer lot={lot} />
             )}
           </div>
 
@@ -236,30 +231,8 @@ export function LightboxModal({
               <button type="button" className="btn btn-primary vw-action" onClick={() => setMode("order")}>
                 ORDER PRINT
               </button>
-            ) : arLaunchMode === "quicklook" ? (
-              <a
-                rel="ar"
-                href={`/ar/${lot.id}.usdz#allowsContentScaling=0`}
-                className="btn btn-primary vw-action"
-              >
-                <img src={lot.image} alt="" className="vw-ar-ql-img" />
-                PLACE ON WALL
-              </a>
-            ) : arLaunchMode === "modelviewer" ? (
-              <button
-                type="button"
-                className="btn btn-primary vw-action"
-                onClick={() => arRef.current?.activateAR()}
-              >
-                PLACE ON WALL
-              </button>
             ) : (
-              <button
-                type="button"
-                className="btn btn-primary vw-action"
-                aria-pressed={qrOpen}
-                onClick={() => setQrOpen((v) => !v)}
-              >
+              <button type="button" className="btn btn-primary vw-action" onClick={() => setCameraOpen(true)}>
                 PLACE ON WALL
               </button>
             )}
@@ -369,6 +342,7 @@ export function LightboxModal({
           </div>
         </div>
       )}
+      {cameraOpen && <CameraArViewer lot={lot} onClose={() => setCameraOpen(false)} />}
     </div>
   );
 }
