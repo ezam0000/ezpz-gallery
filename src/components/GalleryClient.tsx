@@ -198,8 +198,8 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
 
       {activeIndex !== null && (
         <LightboxModal
-          lot={lots[activeIndex]}
-          totalLots={lots.length}
+          lots={lots}
+          activeIndex={activeIndex}
           initialView={initialView}
           onClose={closeLot}
           onPrev={prevLot}

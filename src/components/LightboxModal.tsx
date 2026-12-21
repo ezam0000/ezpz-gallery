@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type TouchEvent as ReactTouchEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type TouchEvent as ReactTouchEvent,
+} from "react";
 import type { Lot } from "@/lib/lots";
 import { LotTitle } from "./LotTitle";
 import { ArWallViewer } from "./ArWallViewer";
@@ -9,8 +17,8 @@ import { CameraArViewer } from "./CameraArViewer";
 export type ViewerTab = "art" | "wall" | "ar";
 
 interface LightboxModalProps {
-  lot: Lot;
-  totalLots: number;
+  lots: Lot[];
+  activeIndex: number;
   initialView?: ViewerTab;
   onClose: () => void;
   onPrev: () => void;
@@ -22,6 +30,13 @@ interface LightboxModalProps {
  * Visible wall: x −84" … +84" (168" wide); z −4" … +111.5" (115.5" tall). 1" = 9.5238 px.
  */
 const HINT_KEY = "ezpz_gesture_hint_v1";
+const SLIDE_GAP = 16;
+const SLIDE_TRANSITION = "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)";
+const PULL_SNAP_TRANSITION =
+  "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms cubic-bezier(0.22, 1, 0.36, 1)";
+const PULL_CLOSE_TRANSITION =
+  "transform 220ms cubic-bezier(0.4, 0, 0.2, 1), opacity 220ms cubic-bezier(0.4, 0, 0.2, 1)";
+const REST_TRANSFORM = `translate3d(calc(-100% - ${SLIDE_GAP}px), 0, 0)`;
 
 const WALL = {
   leftIn: -84,
@@ -60,13 +75,21 @@ function wallOverlayStyle(lot: Lot): CSSProperties {
 }
 
 export function LightboxModal({
-  lot,
-  totalLots,
+  lots,
+  activeIndex,
   initialView = "art",
   onClose,
   onPrev,
   onNext,
 }: LightboxModalProps) {
+  const totalLots = lots.length;
+  const idxAt = (offset: number) => (activeIndex + offset + totalLots * 2) % totalLots;
+  const lot = lots[activeIndex];
+  const prevLot = lots[idxAt(-1)];
+  const nextLot = lots[idxAt(1)];
+  const prev2Lot = lots[idxAt(-2)];
+  const next2Lot = lots[idxAt(2)];
+
   const [mode, setMode] = useState<"inspect" | "order" | "done">("inspect");
   const [view, setView] = useState<ViewerTab>(initialView);
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -76,42 +99,52 @@ export function LightboxModal({
   const [orderMsg, setOrderMsg] = useState<string>("REQUEST RECEIVED");
   const [finish, setFinish] = useState<"unframed" | "framed">("unframed");
 
-  // ── Mobile-first gestures (ART + WALL only; AR keeps its own drag / pinch) ──
+  // ── Physical 3-slide carousel (ART + WALL only; AR keeps native 3D drag/pinch) ──
   const swipeEnabled = mode === "inspect" && view !== "ar" && !cameraOpen;
-  const [drag, setDrag] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [anim, setAnim] = useState<"none" | "snap" | "exit" | "enter">("none");
   const [hintVisible, setHintVisible] = useState(false);
-  const gesture = useRef<{
-    id: number;
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const pullRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+
+  const gestureRef = useRef<{
     x0: number;
     y0: number;
     t0: number;
     axis: "h" | "v" | null;
     lastX: number;
+    lastY: number;
     lastT: number;
     vx: number;
+    vy: number;
+    dx: number;
+    dy: number;
+    stageWidth: number;
+    step: number;
     moved: boolean;
   } | null>(null);
-  const suppressClick = useRef(false);
-  const busy = useRef(false);
-  const timers = useRef<number[]>([]);
-  const enterDir = useRef<0 | 1 | -1>(0);
 
-  const later = (fn: () => void, ms: number) => {
-    const id = window.setTimeout(fn, ms);
-    timers.current.push(id);
-    return id;
-  };
-  useEffect(() => () => timers.current.forEach((id) => window.clearTimeout(id)), []);
+  const isAnimatingRef = useRef(false);
+  const suppressClickRef = useRef(false);
+  const cleanupAnimRef = useRef<(() => void) | null>(null);
 
-  const dismissHint = () => {
+  const clearPendingAnim = useCallback(() => {
+    if (cleanupAnimRef.current) {
+      cleanupAnimRef.current();
+      cleanupAnimRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => clearPendingAnim(), [clearPendingAnim]);
+
+  const dismissHint = useCallback(() => {
     setHintVisible(false);
     try {
       window.localStorage.setItem(HINT_KEY, "1");
     } catch {
       /* storage unavailable */
     }
-  };
+  }, []);
 
   // One-time gesture hint on the very first focused-viewer visit.
   useEffect(() => {
@@ -132,150 +165,365 @@ export function LightboxModal({
       }
     }, 3200);
     return () => window.clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // After a swipe navigates, slide the incoming artwork in from the opposite edge.
+  // Preload adjacent poster images (prev, next, prev2, next2) + wall room so incoming slides are decoded before touch.
   useEffect(() => {
-    const dir = enterDir.current;
-    if (!dir) return;
-    enterDir.current = 0;
-    const w = window.innerWidth;
-    setAnim("none");
-    setDrag({ x: dir * w * 0.6, y: 0 });
-    const raf = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        setAnim("enter");
-        setDrag({ x: 0, y: 0 });
-        busy.current = false;
-      });
+    const urls = [
+      prevLot.image,
+      nextLot.image,
+      prev2Lot.image,
+      next2Lot.image,
+      "/wall-scale-room.jpg",
+    ];
+    const imgs = urls.map((src) => {
+      const img = new window.Image();
+      img.decoding = "sync";
+      img.src = src;
+      return img;
     });
-    return () => window.cancelAnimationFrame(raf);
-  }, [lot.id]);
+    return () => {
+      void imgs;
+    };
+  }, [prevLot.image, nextLot.image, prev2Lot.image, next2Lot.image]);
 
-  const snapBack = () => {
-    setAnim("snap");
-    setDrag({ x: 0, y: 0 });
-  };
+  // CRITICAL ZERO-GLITCH COMMIT:
+  // Synchronously reset the track transform back to center in the exact same layout pass
+  // that React commits the new [prev, current, next] slides — before the browser paints.
+  useLayoutEffect(() => {
+    clearPendingAnim();
+    isAnimatingRef.current = false;
+    const track = trackRef.current;
+    if (track) {
+      track.style.transition = "none";
+      track.style.transform = REST_TRANSFORM;
+    }
+    const pull = pullRef.current;
+    if (pull) {
+      pull.style.transition = "none";
+      pull.style.transform = "";
+      pull.style.opacity = "";
+    }
+  }, [activeIndex, view, clearPendingAnim]);
 
-  const commitSwipe = (dir: 1 | -1) => {
-    // dir = 1 → next (content leaves to the left), dir = -1 → previous
-    busy.current = true;
-    setAnim("exit");
-    setDrag({ x: -dir * window.innerWidth, y: 0 });
-    later(() => {
-      enterDir.current = dir;
-      if (dir === 1) onNext();
-      else onPrev();
-      // Safety: if the lot did not change for any reason, reset.
-      later(() => {
-        if (busy.current && enterDir.current) {
-          enterDir.current = 0;
-          busy.current = false;
-          setAnim("none");
-          setDrag({ x: 0, y: 0 });
-        }
-      }, 400);
-    }, 200);
-  };
+  const snapTrackToCenter = useCallback(
+    (step: number) => {
+      const track = trackRef.current;
+      if (!track) return;
+      clearPendingAnim();
+      isAnimatingRef.current = true;
+      track.style.transition = SLIDE_TRANSITION;
+      track.style.transform = `translate3d(${-step}px, 0, 0)`;
+
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        track.removeEventListener("transitionend", onEnd);
+        window.clearTimeout(timer);
+        cleanupAnimRef.current = null;
+        track.style.transition = "none";
+        track.style.transform = REST_TRANSFORM;
+        isAnimatingRef.current = false;
+      };
+      const onEnd = (ev: TransitionEvent) => {
+        if (ev.target === track && ev.propertyName === "transform") finish();
+      };
+      track.addEventListener("transitionend", onEnd);
+      const timer = window.setTimeout(finish, 310);
+      cleanupAnimRef.current = () => {
+        done = true;
+        track.removeEventListener("transitionend", onEnd);
+        window.clearTimeout(timer);
+      };
+    },
+    [clearPendingAnim]
+  );
+
+  const snapPullToCenter = useCallback(() => {
+    const pull = pullRef.current;
+    if (!pull) return;
+    clearPendingAnim();
+    isAnimatingRef.current = true;
+    pull.style.transition = PULL_SNAP_TRANSITION;
+    pull.style.transform = "translate3d(0, 0, 0) scale(1)";
+    pull.style.opacity = "1";
+
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      pull.removeEventListener("transitionend", onEnd);
+      window.clearTimeout(timer);
+      cleanupAnimRef.current = null;
+      pull.style.transition = "none";
+      pull.style.transform = "";
+      pull.style.opacity = "";
+      isAnimatingRef.current = false;
+    };
+    const onEnd = (ev: TransitionEvent) => {
+      if (ev.target === pull && ev.propertyName === "transform") finish();
+    };
+    pull.addEventListener("transitionend", onEnd);
+    const timer = window.setTimeout(finish, 310);
+    cleanupAnimRef.current = () => {
+      done = true;
+      pull.removeEventListener("transitionend", onEnd);
+      window.clearTimeout(timer);
+    };
+  }, [clearPendingAnim]);
+
+  const animateToSlide = useCallback(
+    (dir: 1 | -1, fromDrag = false, currentDx = 0) => {
+      if (isAnimatingRef.current) return;
+      const track = trackRef.current;
+      const stage = stageRef.current;
+      if (!swipeEnabled || !track || !stage) {
+        if (dir === 1) onNext();
+        else onPrev();
+        return;
+      }
+
+      const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (reducedMotion) {
+        if (dir === 1) onNext();
+        else onPrev();
+        return;
+      }
+
+      const stageWidth = stage.clientWidth || window.innerWidth;
+      const step = stageWidth + SLIDE_GAP;
+      const targetX = dir === 1 ? -2 * step : 0;
+      const currentX = fromDrag ? -step + currentDx : -step;
+
+      // If already dragged all the way to the neighbor's resting position, commit immediately.
+      if (Math.abs(targetX - currentX) < 1) {
+        if (dir === 1) onNext();
+        else onPrev();
+        return;
+      }
+
+      clearPendingAnim();
+      isAnimatingRef.current = true;
+
+      if (!fromDrag) {
+        track.style.transition = "none";
+        track.style.transform = `translate3d(${-step}px, 0, 0)`;
+        // Force style flush so the browser transitions cleanly from -step to targetX.
+        void track.offsetWidth;
+      }
+
+      track.style.transition = SLIDE_TRANSITION;
+      track.style.transform = `translate3d(${targetX}px, 0, 0)`;
+
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        track.removeEventListener("transitionend", onEnd);
+        window.clearTimeout(timer);
+        cleanupAnimRef.current = null;
+        if (dir === 1) onNext();
+        else onPrev();
+      };
+      const onEnd = (ev: TransitionEvent) => {
+        if (ev.target === track && ev.propertyName === "transform") finish();
+      };
+      track.addEventListener("transitionend", onEnd);
+      const timer = window.setTimeout(finish, 310);
+      cleanupAnimRef.current = () => {
+        done = true;
+        track.removeEventListener("transitionend", onEnd);
+        window.clearTimeout(timer);
+      };
+    },
+    [swipeEnabled, onNext, onPrev, clearPendingAnim]
+  );
+
+  const animatePullClose = useCallback(() => {
+    const pull = pullRef.current;
+    if (!pull) {
+      onClose();
+      return;
+    }
+    clearPendingAnim();
+    isAnimatingRef.current = true;
+    pull.style.transition = PULL_CLOSE_TRANSITION;
+    pull.style.transform = `translate3d(0, ${window.innerHeight}px, 0) scale(0.92)`;
+    pull.style.opacity = "0";
+
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      pull.removeEventListener("transitionend", onEnd);
+      window.clearTimeout(timer);
+      cleanupAnimRef.current = null;
+      onClose();
+    };
+    const onEnd = (ev: TransitionEvent) => {
+      if (ev.target === pull && ev.propertyName === "transform") finish();
+    };
+    pull.addEventListener("transitionend", onEnd);
+    const timer = window.setTimeout(finish, 250);
+    cleanupAnimRef.current = () => {
+      done = true;
+      pull.removeEventListener("transitionend", onEnd);
+      window.clearTimeout(timer);
+    };
+  }, [onClose, clearPendingAnim]);
 
   const onTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
     if (hintVisible) dismissHint();
-    if (!swipeEnabled || busy.current || e.touches.length !== 1) {
-      gesture.current = null;
+    if (!swipeEnabled || isAnimatingRef.current || e.touches.length !== 1) {
+      gestureRef.current = null;
       return;
     }
     const t = e.touches[0];
     const now = performance.now();
-    gesture.current = {
-      id: t.identifier,
+    const stageWidth = stageRef.current?.clientWidth || window.innerWidth;
+    const step = stageWidth + SLIDE_GAP;
+
+    gestureRef.current = {
       x0: t.clientX,
       y0: t.clientY,
       t0: now,
       axis: null,
       lastX: t.clientX,
+      lastY: t.clientY,
       lastT: now,
       vx: 0,
+      vy: 0,
+      dx: 0,
+      dy: 0,
+      stageWidth,
+      step,
       moved: false,
     };
-    setAnim("none");
+
+    if (trackRef.current) {
+      trackRef.current.style.transition = "none";
+    }
+    if (pullRef.current) {
+      pullRef.current.style.transition = "none";
+    }
   };
 
   const onTouchMove = (e: ReactTouchEvent<HTMLDivElement>) => {
-    const g = gesture.current;
+    const g = gestureRef.current;
     if (!g || !swipeEnabled) return;
     if (e.touches.length !== 1) {
-      // A second finger (pinch) cancels the swipe.
-      gesture.current = null;
-      snapBack();
+      // Multi-touch pinch cancels swipe cleanly.
+      gestureRef.current = null;
+      if (g.axis === "h") snapTrackToCenter(g.step);
+      else if (g.axis === "v") snapPullToCenter();
       return;
     }
+
     const t = e.touches[0];
-    const dx = t.clientX - g.x0;
-    const dy = t.clientY - g.y0;
+    const rawDx = t.clientX - g.x0;
+    const rawDy = t.clientY - g.y0;
+
     if (!g.axis) {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-      g.axis = Math.abs(dx) > Math.abs(dy) ? "h" : "v";
+      if (Math.abs(rawDx) < 8 && Math.abs(rawDy) < 8) return;
+      g.axis = Math.abs(rawDx) >= Math.abs(rawDy) ? "h" : "v";
       g.moved = true;
-      suppressClick.current = true;
+      suppressClickRef.current = true;
     }
+
     const now = performance.now();
-    if (g.axis === "h") {
-      const dt = now - g.lastT;
-      if (dt > 0) g.vx = (t.clientX - g.lastX) / dt;
+    const dt = now - g.lastT;
+    if (dt >= 4) {
+      const instVx = (t.clientX - g.lastX) / dt;
+      const instVy = (t.clientY - g.lastY) / dt;
+      g.vx = g.vx === 0 ? instVx : g.vx * 0.35 + instVx * 0.65;
+      g.vy = g.vy === 0 ? instVy : g.vy * 0.35 + instVy * 0.65;
       g.lastX = t.clientX;
+      g.lastY = t.clientY;
       g.lastT = now;
-      setDrag({ x: dx, y: 0 });
-    } else if (dy > 0) {
-      setDrag({ x: 0, y: dy });
+    }
+
+    if (g.axis === "h") {
+      // Direct DOM update — zero React re-renders during drag.
+      const clampedDx = Math.max(-g.step, Math.min(g.step, rawDx));
+      g.dx = clampedDx;
+      if (trackRef.current) {
+        trackRef.current.style.transform = `translate3d(${-g.step + clampedDx}px, 0, 0)`;
+      }
+    } else if (rawDy > 0) {
+      g.dy = rawDy;
+      if (pullRef.current) {
+        const scale = 1 - Math.min(0.08, rawDy / 2000);
+        const opacity = 1 - Math.min(0.55, rawDy / 650);
+        pullRef.current.style.transform = `translate3d(0, ${rawDy}px, 0) scale(${scale})`;
+        pullRef.current.style.opacity = String(opacity);
+      }
     } else {
-      setDrag({ x: 0, y: 0 });
+      g.dy = 0;
+      if (pullRef.current) {
+        pullRef.current.style.transform = "translate3d(0, 0, 0) scale(1)";
+        pullRef.current.style.opacity = "1";
+      }
     }
   };
 
   const onTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
-    const g = gesture.current;
-    gesture.current = null;
+    const g = gestureRef.current;
+    gestureRef.current = null;
     if (!g) return;
+
     if (g.moved) {
-      suppressClick.current = true;
+      suppressClickRef.current = true;
       window.setTimeout(() => {
-        suppressClick.current = false;
+        suppressClickRef.current = false;
       }, 350);
     }
-    if (!g.axis || !swipeEnabled) {
-      snapBack();
-      return;
-    }
+
+    if (!g.axis || !swipeEnabled) return;
+
     const t = e.changedTouches[0];
-    const dx = t ? t.clientX - g.x0 : drag.x;
-    const dy = t ? t.clientY - g.y0 : drag.y;
     const elapsed = Math.max(1, performance.now() - g.t0);
+
     if (g.axis === "h") {
-      const v = Math.abs(g.vx) > 0.01 ? g.vx : dx / elapsed;
-      const flick = Math.abs(v) > 0.35 && Math.abs(dx) > 18 && Math.sign(v) === Math.sign(dx);
-      if (Math.abs(dx) >= 55 || flick) commitSwipe(dx < 0 ? 1 : -1);
-      else snapBack();
+      const rawDx = t ? t.clientX - g.x0 : g.dx;
+      const dx = Math.max(-g.step, Math.min(g.step, rawDx));
+      const velocity = Math.abs(g.vx) > 0.01 ? g.vx : dx / elapsed;
+      const passedDistance = Math.abs(dx) > g.stageWidth * 0.2;
+      const passedFlick =
+        Math.abs(velocity) > 0.4 && Math.abs(dx) > 16 && Math.sign(velocity) === Math.sign(dx);
+
+      if (passedDistance || passedFlick) {
+        animateToSlide(dx < 0 ? 1 : -1, true, dx);
+      } else {
+        snapTrackToCenter(g.step);
+      }
     } else {
-      if (dy >= 80) {
-        busy.current = true;
-        setAnim("exit");
-        setDrag({ x: 0, y: window.innerHeight });
-        later(() => onClose(), 220);
-      } else snapBack();
+      const dy = t ? Math.max(0, t.clientY - g.y0) : g.dy;
+      const vy = Math.abs(g.vy) > 0.01 ? g.vy : dy / elapsed;
+      if (dy >= 80 || (vy > 0.45 && dy > 28)) {
+        animatePullClose();
+      } else if (dy > 0) {
+        snapPullToCenter();
+      } else if (pullRef.current) {
+        pullRef.current.style.transform = "";
+        pullRef.current.style.opacity = "";
+      }
     }
   };
 
   const onTouchCancel = () => {
-    gesture.current = null;
-    snapBack();
+    const g = gestureRef.current;
+    gestureRef.current = null;
+    if (!g) return;
+    if (g.axis === "h") snapTrackToCenter(g.step);
+    else if (g.axis === "v") snapPullToCenter();
   };
 
   const stageClickCapture = (e: React.MouseEvent) => {
-    if (suppressClick.current) {
+    if (suppressClickRef.current) {
       e.stopPropagation();
       e.preventDefault();
-      suppressClick.current = false;
+      suppressClickRef.current = false;
     }
   };
 
@@ -314,19 +562,19 @@ export function LightboxModal({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (cameraOpen) return; // the camera session handles its own Escape
+        if (cameraOpen) return;
         if (mode === "order") setMode("inspect");
         else onClose();
         return;
       }
       if (mode === "inspect") {
-        if (e.key === "ArrowLeft") onPrev();
-        if (e.key === "ArrowRight") onNext();
+        if (e.key === "ArrowLeft") animateToSlide(-1);
+        if (e.key === "ArrowRight") animateToSlide(1);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, cameraOpen, onClose, onPrev, onNext]);
+  }, [mode, cameraOpen, onClose, animateToSlide]);
 
   const handleOrderSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -362,7 +610,14 @@ export function LightboxModal({
     }
   };
 
+  const slides: { slot: "prev" | "current" | "next"; item: Lot }[] = [
+    { slot: "prev", item: prevLot },
+    { slot: "current", item: lot },
+    { slot: "next", item: nextLot },
+  ];
+
   const pad = (n: number) => String(n).padStart(2, "0");
+
   return (
     <div
       className="viewer"
@@ -391,6 +646,7 @@ export function LightboxModal({
       {mode === "inspect" ? (
         <div className={`vw-main ${view === "wall" ? "is-wall" : ""} ${view === "ar" ? "is-ar" : ""}`}>
           <div
+            ref={stageRef}
             className={`vw-art ${swipeEnabled ? "is-swipeable" : ""}`}
             onClick={onClose}
             onClickCapture={stageClickCapture}
@@ -403,47 +659,61 @@ export function LightboxModal({
             onTouchCancel={onTouchCancel}
             data-swipe-stage="true"
           >
-            <div
-              className={`vw-swipe is-${anim}`}
-              style={
-                swipeEnabled || anim !== "none"
-                  ? {
-                      transform: `translate3d(${drag.x}px, ${drag.y}px, 0) scale(${1 - Math.min(0.06, drag.y / 2400)})`,
-                      opacity: 1 - Math.min(0.55, Math.abs(drag.x) / 900 + drag.y / 700),
-                    }
-                  : undefined
-              }
-            >
-            {view === "art" ? (
-              <img
-                src={lot.image}
-                alt={lot.title}
-                onClick={(e) => e.stopPropagation()}
-                draggable={false}
-                onContextMenu={(e) => e.preventDefault()}
-                className="art-protect"
-                style={{ WebkitTouchCallout: "none" }}
-              />
-            ) : view === "wall" ? (
-              <div className="vw-room-wrap" onClick={(e) => e.stopPropagation()}>
-                <div className="vw-room">
-                  <img className="vw-room-bg" src="/wall-scale-room.jpg" alt={`${lot.title} on a wall beside a standard door`} />
-                  <div className="vw-frame" style={wallOverlayStyle(lot)}>
-                    <img
-                      src={lot.image}
-                      alt={`${lot.title} shown to scale on the wall`}
-                      draggable={false}
-                      onContextMenu={(e) => e.preventDefault()}
-                      className="art-protect"
-                      style={{ WebkitTouchCallout: "none" }}
-                    />
-                  </div>
+            {view === "ar" ? (
+              <ArWallViewer lot={lot} />
+            ) : (
+              <div ref={pullRef} className="vw-pull">
+                <div ref={trackRef} className="vw-track" data-swipe-track="true">
+                  {slides.map(({ slot, item }) => (
+                    <div
+                      key={totalLots >= 3 ? item.id : `${slot}-${item.id}`}
+                      className={`vw-slide ${view === "wall" ? "is-wall" : ""}`}
+                      data-slide-slot={slot}
+                      data-slide-lot={item.lot}
+                    >
+                      {view === "art" ? (
+                        <img
+                          src={item.image}
+                          alt={item.title}
+                          loading="eager"
+                          decoding="sync"
+                          onClick={(e) => e.stopPropagation()}
+                          draggable={false}
+                          onContextMenu={(e) => e.preventDefault()}
+                          className="art-protect"
+                          style={{ WebkitTouchCallout: "none" }}
+                        />
+                      ) : (
+                        <div className="vw-room-wrap" onClick={(e) => e.stopPropagation()}>
+                          <div className="vw-room">
+                            <img
+                              className="vw-room-bg"
+                              src="/wall-scale-room.jpg"
+                              alt={`${item.title} on a wall beside a standard door`}
+                              loading="eager"
+                              decoding="sync"
+                              draggable={false}
+                            />
+                            <div className="vw-frame" style={wallOverlayStyle(item)}>
+                              <img
+                                src={item.image}
+                                alt={`${item.title} shown to scale on the wall`}
+                                loading="eager"
+                                decoding="sync"
+                                draggable={false}
+                                onContextMenu={(e) => e.preventDefault()}
+                                className="art-protect"
+                                style={{ WebkitTouchCallout: "none" }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
-            ) : (
-              <ArWallViewer lot={lot} />
             )}
-            </div>
 
             {swipeEnabled && (
               <>
@@ -453,7 +723,7 @@ export function LightboxModal({
                   aria-label="Previous lot"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onPrev();
+                    animateToSlide(-1);
                   }}
                 >
                   <span aria-hidden="true">‹</span>
@@ -464,7 +734,7 @@ export function LightboxModal({
                   aria-label="Next lot"
                   onClick={(e) => {
                     e.stopPropagation();
-                    onNext();
+                    animateToSlide(1);
                   }}
                 >
                   <span aria-hidden="true">›</span>
@@ -616,7 +886,6 @@ export function LightboxModal({
                       onChange={(e) => setForm({ ...form, countryCode: e.target.value.toUpperCase() })}
                     />
                   </div>
-
 
                   {error && <div className="form-err">{error}</div>}
 
