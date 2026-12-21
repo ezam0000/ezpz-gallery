@@ -3,7 +3,7 @@
     "lot": 1,
     "lotCode": "LOT 01",
     "id": "liberty",
-    "title": "liberty™",
+    "title": "liberty\u2122",
     "strikeWord": null,
     "image": "/posters/liberty.jpg",
     "width": 1120,
@@ -127,8 +127,8 @@
     "title": "the art of style",
     "strikeWord": null,
     "image": "/posters/the-art-of-style.jpg",
-    "width": 1080,
-    "height": 1350,
+    "width": 2160,
+    "height": 2700,
     "aspectRatio": 0.8
   },
   {
