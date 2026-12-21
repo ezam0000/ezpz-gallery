@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getLotById } from "@/lib/lots";
-import { getPrintSize } from "@/lib/pricing";
+import { getPrintSize, parseFinish } from "@/lib/pricing";
 import { submitPodOrder } from "@/lib/pod";
 
 export async function POST(req: NextRequest) {
@@ -18,24 +18,23 @@ export async function POST(req: NextRequest) {
 
     const lot = getLotById(lotId);
     const size = getPrintSize(sizeId || "18x24");
+    const finish = parseFinish(body.finish);
 
     if (!lot || !size) {
       return NextResponse.json({ ok: false, error: "Invalid lot or size." }, { status: 400 });
+    }
+    if (!finish) {
+      return NextResponse.json({ ok: false, error: "Invalid finish." }, { status: 400 });
     }
     if (!name || !email || !email.includes("@") || !line1 || !city || !postalCode) {
       return NextResponse.json({ ok: false, error: "Complete all required shipping fields." }, { status: 400 });
     }
 
-    const originUrl =
-      process.env.NEXT_PUBLIC_SITE_URL ||
-      req.headers.get("origin") ||
-      `https://${req.headers.get("host") || "ezpz-gallery.vercel.app"}`;
-
     const result = await submitPodOrder({
       lot,
       size,
+      finish,
       shipping: { name, email, line1, city, state, postalCode, countryCode },
-      originUrl,
     });
 
     return NextResponse.json(result, { status: 200 });

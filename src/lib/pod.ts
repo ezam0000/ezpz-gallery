@@ -1,5 +1,5 @@
 import type { Lot } from "./lots";
-import type { PrintSize } from "./pricing";
+import type { PrintFinish, PrintSize } from "./pricing";
 
 export interface ShippingAddress {
   name: string;
@@ -14,8 +14,8 @@ export interface ShippingAddress {
 export interface PodOrderRequest {
   lot: Lot;
   size: PrintSize;
+  finish: PrintFinish;
   shipping: ShippingAddress;
-  originUrl: string;
 }
 
 export interface PodOrderResult {
@@ -31,6 +31,28 @@ function makeRef(): string {
 }
 
 /**
+ * Server-only 300 dpi print master URL.
+ * Reads PRINT_MASTER_BASE_URL (never NEXT_PUBLIC_*), e.g. https://<private-bucket>/<slug>.jpg.
+ * If PRINT_MASTER_TOKEN is set it is appended as a query parameter (default name "token",
+ * override with PRINT_MASTER_TOKEN_PARAM) so the storage origin can gate access.
+ * Throws when unset so a provider can never be handed the 880px public web preview.
+ */
+export function getPrintMasterUrl(lot: Lot): string {
+  const base = process.env.PRINT_MASTER_BASE_URL?.trim();
+  if (!base) {
+    throw new Error(
+      "PRINT_MASTER_BASE_URL is not configured. Refusing to submit a print order without the 300 dpi master file.",
+    );
+  }
+  const url = new URL(`${base.replace(/\/+$/, "")}/${encodeURIComponent(lot.id)}.jpg`);
+  const token = process.env.PRINT_MASTER_TOKEN?.trim();
+  if (token) {
+    url.searchParams.set(process.env.PRINT_MASTER_TOKEN_PARAM?.trim() || "token", token);
+  }
+  return url.toString();
+}
+
+/**
  * Direct-to-consumer POD fulfillment dispatcher.
  * - If PRODIGI_API_KEY is set: submits directly to Prodigi v4 Orders API.
  * - Else if GELATO_API_KEY is set: submits directly to Gelato v4 Orders API.
@@ -38,11 +60,13 @@ function makeRef(): string {
  *   immediately before fulfillment keys are configured in Vercel env vars.
  */
 export async function submitPodOrder(req: PodOrderRequest): Promise<PodOrderResult> {
-  const assetUrl = `${req.originUrl.replace(/\/$/, "")}${req.lot.image}`;
   const merchantRef = makeRef();
+  const finish: PrintFinish = req.finish === "framed" ? "framed" : "unframed";
+  const itemRef = `${req.lot.id}-${req.size.id}-${finish}`;
 
   const prodigiKey = process.env.PRODIGI_API_KEY;
   if (prodigiKey) {
+    const assetUrl = getPrintMasterUrl(req.lot);
     const base =
       process.env.PRODIGI_ENV === "live"
         ? "https://api.prodigi.com/v4.0"
@@ -70,10 +94,11 @@ export async function submitPodOrder(req: PodOrderRequest): Promise<PodOrderResu
         },
         items: [
           {
-            merchantReference: `${req.lot.id}-${req.size.id}`,
-            sku: req.size.prodigiSku,
+            merchantReference: itemRef,
+            sku: req.size.prodigiSku[finish],
             copies: 1,
             sizing: "fillPrintArea",
+            attributes: finish === "framed" ? { color: "black" } : {},
             assets: [{ printArea: "default", url: assetUrl }],
           },
         ],
@@ -96,6 +121,7 @@ export async function submitPodOrder(req: PodOrderRequest): Promise<PodOrderResu
 
   const gelatoKey = process.env.GELATO_API_KEY;
   if (gelatoKey) {
+    const assetUrl = getPrintMasterUrl(req.lot);
     const res = await fetch("https://order.gelatoapis.com/v4/orders", {
       method: "POST",
       headers: {
@@ -109,8 +135,8 @@ export async function submitPodOrder(req: PodOrderRequest): Promise<PodOrderResu
         currency: "USD",
         items: [
           {
-            itemReferenceId: `${req.lot.id}-${req.size.id}`,
-            productUid: req.size.gelatoProductUid,
+            itemReferenceId: itemRef,
+            productUid: req.size.gelatoProductUid[finish],
             files: [{ type: "default", url: assetUrl }],
             quantity: 1,
           },

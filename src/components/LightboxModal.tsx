@@ -72,6 +72,7 @@ export function LightboxModal({
   const [error, setError] = useState<string | null>(null);
   const [orderRef, setOrderRef] = useState<string | null>(null);
   const [orderMsg, setOrderMsg] = useState<string>("REQUEST RECEIVED");
+  const [finish, setFinish] = useState<"unframed" | "framed">("unframed");
 
   const [form, setForm] = useState({
     name: "",
@@ -88,6 +89,7 @@ export function LightboxModal({
     setError(null);
     setOrderRef(null);
     setCameraOpen(false);
+    setFinish("unframed");
   }, [lot.id]);
 
   // Lock page scroll while the viewer is open; restore on close.
@@ -131,6 +133,7 @@ export function LightboxModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lotId: lot.id,
+          finish,
           ...form,
         }),
       });
@@ -190,13 +193,28 @@ export function LightboxModal({
         <div className={`vw-main ${view === "wall" ? "is-wall" : ""} ${view === "ar" ? "is-ar" : ""}`}>
           <div className="vw-art" onClick={onClose}>
             {view === "art" ? (
-              <img src={lot.image} alt={lot.title} onClick={(e) => e.stopPropagation()} />
+              <img
+                src={lot.image}
+                alt={lot.title}
+                onClick={(e) => e.stopPropagation()}
+                draggable={false}
+                onContextMenu={(e) => e.preventDefault()}
+                className="art-protect"
+                style={{ WebkitTouchCallout: "none" }}
+              />
             ) : view === "wall" ? (
               <div className="vw-room-wrap" onClick={(e) => e.stopPropagation()}>
                 <div className="vw-room">
                   <img className="vw-room-bg" src="/wall-scale-room.jpg" alt={`${lot.title} on a wall beside a standard door`} />
                   <div className="vw-frame" style={wallOverlayStyle(lot)}>
-                    <img src={lot.image} alt={`${lot.title} shown to scale on the wall`} />
+                    <img
+                      src={lot.image}
+                      alt={`${lot.title} shown to scale on the wall`}
+                      draggable={false}
+                      onContextMenu={(e) => e.preventDefault()}
+                      className="art-protect"
+                      style={{ WebkitTouchCallout: "none" }}
+                    />
                   </div>
                 </div>
               </div>
@@ -254,6 +272,20 @@ export function LightboxModal({
                 </div>
 
                 <form className="order-form" onSubmit={handleOrderSubmit}>
+                  <div className="order-finish" role="radiogroup" aria-label="Finish">
+                    {(["unframed", "framed"] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        role="radio"
+                        aria-checked={finish === f}
+                        className={`order-finish-item ${finish === f ? "is-active" : ""}`}
+                        onClick={() => setFinish(f)}
+                      >
+                        {f.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
                   <input
                     className="field"
                     type="text"

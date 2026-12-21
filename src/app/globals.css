@@ -2065,3 +2065,44 @@ model-viewer::part(default-ar-button) {
   width: auto;
   min-width: 180px;
 }
+
+/* Preview deterrence: discourage drag / long-press save of artwork previews */
+img.art-protect {
+  -webkit-user-drag: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Order sheet: quiet UNFRAMED | FRAMED finish switch (same style as ART WALL AR) */
+.order-finish {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  padding: 0 0 4px;
+}
+.order-finish-item {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 6px 0;
+  margin: 0;
+  min-height: 32px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--pewter, #8a8880);
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.order-finish-item:hover {
+  color: var(--ink);
+}
+.order-finish-item.is-active {
+  color: var(--ink);
+  font-weight: 700;
+  border-bottom-color: var(--ink);
+}

@@ -133,6 +133,10 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
                         height={lot.height}
                         loading={idx < 4 ? "eager" : "lazy"}
                         decoding="async"
+                        draggable={false}
+                        onContextMenu={(e) => e.preventDefault()}
+                        className="art-protect"
+                        style={{ WebkitTouchCallout: "none" }}
                       />
                     </div>
                   </button>

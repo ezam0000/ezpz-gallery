@@ -304,7 +304,14 @@ export function CameraArViewer({ lot, onClose }: CameraArViewerProps) {
           data-x={pos.x.toFixed(1)}
           data-y={pos.y.toFixed(1)}
         >
-          <img src={lot.image} alt={lot.title} draggable={false} />
+          <img
+            src={lot.image}
+            alt={lot.title}
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
+            className="art-protect"
+            style={{ WebkitTouchCallout: "none", pointerEvents: "none" }}
+          />
         </div>
       )}
 
