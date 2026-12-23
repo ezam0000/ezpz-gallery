@@ -8,7 +8,8 @@
     "image": "/posters/brut.jpg",
     "width": 1120,
     "height": 1600,
-    "aspectRatio": 0.7
+    "aspectRatio": 0.7,
+    "showcaseBg": "#E8E7E4"
   },
   {
     "lot": 2,
@@ -19,7 +20,8 @@
     "image": "/posters/amaro.jpg",
     "width": 1120,
     "height": 1600,
-    "aspectRatio": 0.7
+    "aspectRatio": 0.7,
+    "showcaseBg": "#E8E7E4"
   },
   {
     "lot": 3,
@@ -30,18 +32,20 @@
     "image": "/posters/le-seuil-de-minuit.jpg",
     "width": 1120,
     "height": 1600,
-    "aspectRatio": 0.7
+    "aspectRatio": 0.7,
+    "showcaseBg": "#E7E6E3"
   },
   {
     "lot": 4,
     "lotCode": "LOT 04",
     "id": "liberty",
-    "title": "liberty™",
+    "title": "liberty\u2122",
     "strikeWord": null,
     "image": "/posters/liberty.jpg",
     "width": 1120,
     "height": 1600,
-    "aspectRatio": 0.7
+    "aspectRatio": 0.7,
+    "showcaseBg": "#E8E7E4"
   },
   {
     "lot": 5,
@@ -52,7 +56,8 @@
     "image": "/posters/red-crowned-crane.jpg",
     "width": 1120,
     "height": 1600,
-    "aspectRatio": 0.7
+    "aspectRatio": 0.7,
+    "showcaseBg": "#E3E5E6"
   },
   {
     "lot": 6,
@@ -63,7 +68,8 @@
     "image": "/posters/e-pluribus-unum.jpg",
     "width": 1120,
     "height": 1600,
-    "aspectRatio": 0.7
+    "aspectRatio": 0.7,
+    "showcaseBg": "#E2E4E5"
   },
   {
     "lot": 7,
@@ -74,7 +80,8 @@
     "image": "/posters/paz-total.jpg",
     "width": 1120,
     "height": 1600,
-    "aspectRatio": 0.7
+    "aspectRatio": 0.7,
+    "showcaseBg": "#E8E7E4"
   },
   {
     "lot": 8,
@@ -85,7 +92,8 @@
     "image": "/posters/colombia-2026.jpg",
     "width": 1120,
     "height": 1600,
-    "aspectRatio": 0.7
+    "aspectRatio": 0.7,
+    "showcaseBg": "#E1E3E5"
   },
   {
     "lot": 9,
@@ -96,7 +104,8 @@
     "image": "/posters/le-silence-des-images.jpg",
     "width": 1120,
     "height": 1600,
-    "aspectRatio": 0.7
+    "aspectRatio": 0.7,
+    "showcaseBg": "#E0E2E5"
   },
   {
     "lot": 10,
@@ -107,7 +116,8 @@
     "image": "/posters/iris.jpg",
     "width": 1200,
     "height": 1600,
-    "aspectRatio": 0.75
+    "aspectRatio": 0.75,
+    "showcaseBg": "#E9E7E5"
   },
   {
     "lot": 11,
@@ -118,7 +128,8 @@
     "image": "/posters/aureola.jpg",
     "width": 1200,
     "height": 1600,
-    "aspectRatio": 0.75
+    "aspectRatio": 0.75,
+    "showcaseBg": "#E8E7E5"
   },
   {
     "lot": 12,
@@ -129,7 +140,8 @@
     "image": "/posters/portrait.jpg",
     "width": 1122,
     "height": 1600,
-    "aspectRatio": 0.7013
+    "aspectRatio": 0.7013,
+    "showcaseBg": "#E8E7E4"
   },
   {
     "lot": 13,
@@ -140,7 +152,8 @@
     "image": "/posters/man-of-the-archive.jpg",
     "width": 1067,
     "height": 1600,
-    "aspectRatio": 0.6669
+    "aspectRatio": 0.6669,
+    "showcaseBg": "#E2E3E5"
   },
   {
     "lot": 14,
@@ -151,7 +164,8 @@
     "image": "/posters/punch.jpg",
     "width": 1089,
     "height": 1600,
-    "aspectRatio": 0.6806
+    "aspectRatio": 0.6806,
+    "showcaseBg": "#E0E2E5"
   },
   {
     "lot": 15,
@@ -162,7 +176,8 @@
     "image": "/posters/in-pieces.jpg",
     "width": 765,
     "height": 1082,
-    "aspectRatio": 0.707
+    "aspectRatio": 0.707,
+    "showcaseBg": "#E6E5E3"
   },
   {
     "lot": 16,
@@ -173,7 +188,8 @@
     "image": "/posters/new-year-2026.jpg",
     "width": 1080,
     "height": 1510,
-    "aspectRatio": 0.7152
+    "aspectRatio": 0.7152,
+    "showcaseBg": "#E7E6E4"
   },
   {
     "lot": 17,
@@ -184,7 +200,8 @@
     "image": "/posters/liquid-chrome.jpg",
     "width": 1080,
     "height": 1350,
-    "aspectRatio": 0.8
+    "aspectRatio": 0.8,
+    "showcaseBg": "#E8E7E4"
   },
   {
     "lot": 18,
@@ -195,7 +212,8 @@
     "image": "/posters/hyperbaroque.jpg",
     "width": 1600,
     "height": 900,
-    "aspectRatio": 1.7778
+    "aspectRatio": 1.7778,
+    "showcaseBg": "#E0E2E5"
   },
   {
     "lot": 19,
@@ -206,7 +224,8 @@
     "image": "/posters/christmas-1965.jpg",
     "width": 1143,
     "height": 1600,
-    "aspectRatio": 0.7144
+    "aspectRatio": 0.7144,
+    "showcaseBg": "#E0E2E5"
   },
   {
     "lot": 20,
@@ -217,7 +236,8 @@
     "image": "/posters/depoe-bay.jpg",
     "width": 900,
     "height": 1600,
-    "aspectRatio": 0.5625
+    "aspectRatio": 0.5625,
+    "showcaseBg": "#E7E6E4"
   },
   {
     "lot": 21,
@@ -228,7 +248,8 @@
     "image": "/posters/king-tides.jpg",
     "width": 1600,
     "height": 1280,
-    "aspectRatio": 1.25
+    "aspectRatio": 1.25,
+    "showcaseBg": "#E7E6E4"
   },
   {
     "lot": 22,
@@ -239,7 +260,8 @@
     "image": "/posters/sunset-pool.jpg",
     "width": 1422,
     "height": 1600,
-    "aspectRatio": 0.8888
+    "aspectRatio": 0.8888,
+    "showcaseBg": "#E7E6E4"
   },
   {
     "lot": 23,
@@ -250,7 +272,8 @@
     "image": "/posters/vice-palms.jpg",
     "width": 1600,
     "height": 1280,
-    "aspectRatio": 1.25
+    "aspectRatio": 1.25,
+    "showcaseBg": "#E2E4E5"
   },
   {
     "lot": 24,
@@ -261,7 +284,8 @@
     "image": "/posters/linen-dancers.jpg",
     "width": 1600,
     "height": 1067,
-    "aspectRatio": 1.4995
+    "aspectRatio": 1.4995,
+    "showcaseBg": "#E7E5E3"
   },
   {
     "lot": 25,
@@ -272,7 +296,8 @@
     "image": "/posters/desert-pillars.jpg",
     "width": 1600,
     "height": 1067,
-    "aspectRatio": 1.4995
+    "aspectRatio": 1.4995,
+    "showcaseBg": "#E1E3E5"
   },
   {
     "lot": 26,
@@ -283,7 +308,8 @@
     "image": "/posters/winged-sails.jpg",
     "width": 1600,
     "height": 1067,
-    "aspectRatio": 1.4995
+    "aspectRatio": 1.4995,
+    "showcaseBg": "#E7E6E4"
   },
   {
     "lot": 27,
@@ -294,6 +320,7 @@
     "image": "/posters/lilliput.jpg",
     "width": 1600,
     "height": 686,
-    "aspectRatio": 2.3324
+    "aspectRatio": 2.3324,
+    "showcaseBg": "#E2E4E5"
   }
 ]

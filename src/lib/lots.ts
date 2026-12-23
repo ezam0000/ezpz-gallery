@@ -10,6 +10,7 @@ export interface Lot {
   width: number;
   height: number;
   aspectRatio: number;
+  showcaseBg: string;
 }
 
 export const LOTS: Lot[] = lotsData as Lot[];

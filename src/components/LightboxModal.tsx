@@ -7,7 +7,9 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type TouchEvent as ReactTouchEvent,
+  type WheelEvent as ReactWheelEvent,
 } from "react";
 import type { Lot } from "@/lib/lots";
 import { LotTitle } from "./LotTitle";
@@ -91,7 +93,16 @@ export function LightboxModal({
   const next2Lot = lots[idxAt(2)];
 
   const [mode, setMode] = useState<"inspect" | "order" | "done">("inspect");
-  const [view, setView] = useState<ViewerTab>(initialView);
+  const [view, setView] = useState<ViewerTab>(() => {
+    if (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches && initialView === "ar") {
+      return "art";
+    }
+    return initialView;
+  });
+  const [isDesktop, setIsDesktop] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : false
+  );
+  const [isDraggingMouse, setIsDraggingMouse] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -146,8 +157,28 @@ export function LightboxModal({
     }
   }, []);
 
-  // One-time gesture hint on the very first focused-viewer visit.
+  // Keep AR off on desktop (>= 1024px), including on viewport resize from mobile to desktop.
   useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => {
+      const desktop = mq.matches;
+      setIsDesktop(desktop);
+      if (desktop) {
+        setView((curr) => (curr === "ar" ? "art" : curr));
+        setCameraOpen(false);
+      }
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  // One-time gesture hint on the very first focused-viewer visit (touch/mobile devices only).
+  useEffect(() => {
+    const isTouchDevice =
+      window.matchMedia("(pointer: coarse)").matches ||
+      (typeof navigator !== "undefined" && navigator.maxTouchPoints > 0);
+    if (!isTouchDevice) return;
     let seen = false;
     try {
       seen = window.localStorage.getItem(HINT_KEY) === "1";
@@ -519,6 +550,93 @@ export function LightboxModal({
     else if (g.axis === "v") snapPullToCenter();
   };
 
+  // Desktop mouse drag on the physical 3-slide carousel
+  const onStageMouseDown = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !swipeEnabled || isAnimatingRef.current) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("button, a, input, model-viewer")) return;
+
+    const stageWidth = stageRef.current?.clientWidth || window.innerWidth;
+    const step = stageWidth + SLIDE_GAP;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const t0 = performance.now();
+    let lastX = x0;
+    let lastT = t0;
+    let vx = 0;
+    let dx = 0;
+    let dragging = false;
+
+    const onMove = (ev: MouseEvent) => {
+      const rawDx = ev.clientX - x0;
+      const rawDy = ev.clientY - y0;
+      if (!dragging) {
+        if (Math.abs(rawDx) < 6 && Math.abs(rawDy) < 6) return;
+        if (Math.abs(rawDy) > Math.abs(rawDx)) {
+          cleanup();
+          return;
+        }
+        dragging = true;
+        setIsDraggingMouse(true);
+        suppressClickRef.current = true;
+        if (trackRef.current) trackRef.current.style.transition = "none";
+      }
+      const now = performance.now();
+      const dt = now - lastT;
+      if (dt >= 4) {
+        const instVx = (ev.clientX - lastX) / dt;
+        vx = vx === 0 ? instVx : vx * 0.35 + instVx * 0.65;
+        lastX = ev.clientX;
+        lastT = now;
+      }
+      dx = Math.max(-step, Math.min(step, rawDx));
+      if (trackRef.current) {
+        trackRef.current.style.transform = `translate3d(${-step + dx}px, 0, 0)`;
+      }
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("blur", onUp);
+      setIsDraggingMouse(false);
+    };
+
+    const onUp = () => {
+      cleanup();
+      if (!dragging) return;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 250);
+      const elapsed = Math.max(1, performance.now() - t0);
+      const velocity = Math.abs(vx) > 0.01 ? vx : dx / elapsed;
+      const passedDistance = Math.abs(dx) > stageWidth * 0.16;
+      const passedFlick =
+        Math.abs(velocity) > 0.38 && Math.abs(dx) > 18 && Math.sign(velocity) === Math.sign(dx);
+      if (passedDistance || passedFlick) {
+        animateToSlide(dx < 0 ? 1 : -1, true, dx);
+      } else {
+        snapTrackToCenter(step);
+      }
+    };
+
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    window.addEventListener("blur", onUp);
+  };
+
+  // Desktop trackpad horizontal two-finger swipe
+  const wheelCooldownRef = useRef(0);
+  const onStageWheel = (e: ReactWheelEvent<HTMLDivElement>) => {
+    if (!swipeEnabled || isAnimatingRef.current) return;
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.2) return;
+    if (Math.abs(e.deltaX) < 24) return;
+    const now = performance.now();
+    if (now - wheelCooldownRef.current < 420) return;
+    wheelCooldownRef.current = now;
+    animateToSlide(e.deltaX > 0 ? 1 : -1);
+  };
+
   const stageClickCapture = (e: React.MouseEvent) => {
     if (suppressClickRef.current) {
       e.stopPropagation();
@@ -647,9 +765,11 @@ export function LightboxModal({
         <div className={`vw-main ${view === "wall" ? "is-wall" : ""} ${view === "ar" ? "is-ar" : ""}`}>
           <div
             ref={stageRef}
-            className={`vw-art ${swipeEnabled ? "is-swipeable" : ""}`}
+            className={`vw-art ${swipeEnabled ? "is-swipeable" : ""} ${isDraggingMouse ? "is-dragging" : ""}`}
             onClick={onClose}
             onClickCapture={stageClickCapture}
+            onMouseDown={onStageMouseDown}
+            onWheel={onStageWheel}
             onPointerDown={() => {
               if (hintVisible) dismissHint();
             }}
@@ -763,13 +883,13 @@ export function LightboxModal({
               </h2>
 
               <div className="vw-switch" role="tablist" aria-label="View">
-                {(["art", "wall", "ar"] as ViewerTab[]).map((tab) => (
+                {((isDesktop ? ["art", "wall"] : ["art", "wall", "ar"]) as ViewerTab[]).map((tab) => (
                   <button
                     key={tab}
                     type="button"
                     role="tab"
                     aria-selected={view === tab}
-                    className={`vw-switch-item ${view === tab ? "is-active" : ""}`}
+                    className={`vw-switch-item ${tab === "ar" ? "vw-switch-item-ar" : ""} ${view === tab ? "is-active" : ""}`}
                     onClick={() => setView(tab)}
                   >
                     {tab.toUpperCase()}

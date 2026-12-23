@@ -7,11 +7,13 @@ import { LotTitle } from "./LotTitle";
 import { TimelapsePlayer } from "./TimelapsePlayer";
 import { LightboxModal, type ViewerTab } from "./LightboxModal";
 import { InquireModal } from "./InquireModal";
+import { ShowcaseModal } from "./ShowcaseModal";
 
 export function GalleryClient({ lots }: { lots: Lot[] }) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [initialView, setInitialView] = useState<ViewerTab>("art");
   const [inquireOpen, setInquireOpen] = useState(false);
+  const [showcaseOpen, setShowcaseOpen] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -101,6 +103,13 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
             >
               INQUIRE
             </a>
+            <button
+              type="button"
+              className="btn btn-nav btn-showcase"
+              onClick={() => setShowcaseOpen(true)}
+            >
+              SHOWCASE
+            </button>
           </nav>
         </header>
 
@@ -208,6 +217,10 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
       )}
 
       {inquireOpen && <InquireModal onClose={() => setInquireOpen(false)} />}
+
+      {showcaseOpen && (
+        <ShowcaseModal lots={lots} onClose={() => setShowcaseOpen(false)} />
+      )}
     </>
   );
 }
