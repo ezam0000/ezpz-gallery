@@ -216,18 +216,6 @@
     "showcaseBg": "#E8E7E4"
   },
   {
-    "lot": 19,
-    "lotCode": "LOT 19",
-    "id": "hyperbaroque",
-    "title": "hyperbaroque",
-    "strikeWord": null,
-    "image": "/posters/hyperbaroque.jpg",
-    "width": 1600,
-    "height": 900,
-    "aspectRatio": 1.7778,
-    "showcaseBg": "#E0E2E5"
-  },
-  {
     "lot": 20,
     "lotCode": "LOT 20",
     "id": "christmas-1965",
