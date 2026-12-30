@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import type { Lot } from "@/lib/lots";
 import { GothicSymbols } from "./GothicSymbols";
 import { LotTitle } from "./LotTitle";
@@ -31,8 +32,21 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
   }, [lots]);
 
   const openLot = (idx: number) => {
-    setInitialView("art");
-    setActiveIndex(idx);
+    const open = () => {
+      setInitialView("art");
+      setActiveIndex(idx);
+    };
+    const poster = document.querySelectorAll<HTMLElement>(".frame-in img")[idx];
+    if (!poster || !document.startViewTransition ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      open();
+      return;
+    }
+    poster.style.viewTransitionName = "selected-print";
+    document.startViewTransition(() => {
+      poster.style.removeProperty("view-transition-name");
+      flushSync(open);
+    });
   };
   const closeLot = () => setActiveIndex(null);
   const prevLot = () =>
@@ -160,6 +174,7 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
                     <button
                       type="button"
                       className="btn btn-sm"
+                      aria-label={`View ${lot.title}`}
                       onClick={() => openLot(idx)}
                     >
                       VIEW

@@ -739,6 +739,8 @@ export function LightboxModal({
   return (
     <div
       className="viewer"
+      data-print={lot.id}
+      style={{ backgroundColor: lot.showcaseBg }}
       role="dialog"
       aria-modal="true"
       aria-label={`${lot.lotCode} ${lot.title}`}
