@@ -2741,3 +2741,29 @@ body::before { opacity: .54; }
   }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
 }
+
+/* Process studies */
+#process h2 { margin-bottom: 8px; font-size: clamp(48px,7svh,78px); }
+.process-works {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  margin-bottom: clamp(16px, 3svh, 40px);
+  font: 500 12px var(--mono);
+}
+.process-works button {
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: .1em;
+}
+.process-works button[aria-pressed=true] { text-decoration: underline; text-underline-offset: 6px; }
+.process-works button[aria-pressed=false] { opacity: .65; }
+html:has(#process:target) { scroll-behavior: auto; }
+#process .player { max-width: min(100%, 120svh); margin-inline: auto; }
+@media (max-width: 740px) {
+  #process .screen { aspect-ratio: 7/10; max-height: 58svh; }
+  #process .screen:fullscreen { max-height: none; }
+  #process .process-works { margin-bottom: 12px; }
+}

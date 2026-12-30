@@ -9,15 +9,24 @@ function formatTime(sec: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-export function TimelapsePlayer() {
+export function TimelapsePlayer({ project }: { project: "liberty" | "changeover" }) {
+  const poster = project === "liberty" ? "/assets/timelapse-poster.jpg" : "/posters/changeover.jpg";
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const screenRef = useRef<HTMLDivElement | null>(null);
   const railRef = useRef<HTMLDivElement | null>(null);
 
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(35.5);
+  const [duration, setDuration] = useState(0);
   const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    // Metadata may have arrived before hydration on a cached visit.
+    const video = videoRef.current;
+    if (video && Number.isFinite(video.duration) && video.duration > 0) {
+      setDuration(video.duration);
+    }
+  }, [project]);
 
   const togglePlay = () => {
     const v = videoRef.current;
@@ -73,12 +82,13 @@ export function TimelapsePlayer() {
       <svg className="bracket b-br"><use href="#ezpz-bracket" /></svg>
 
       <div ref={screenRef} className="screen" onClick={togglePlay}>
-        <div className="screen-bg" />
+        <div className="screen-bg" style={{ backgroundImage: "url(" + poster + ")" }} />
         <video
           ref={videoRef}
           className="screen-vid"
-          src="/liberty-timelapse.mp4"
-          poster="/assets/timelapse-poster.jpg"
+          src={"/" + project + "-timelapse.mp4"}
+          aria-label={project === "liberty" ? "Liberty timelapse" : "Changeover drawing reconstruction"}
+          poster={poster}
           playsInline
           preload="metadata"
           onPlay={() => setPlaying(true)}

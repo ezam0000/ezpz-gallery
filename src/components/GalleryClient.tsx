@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import type { Lot } from "@/lib/lots";
 import { GothicSymbols } from "./GothicSymbols";
 import { LotTitle } from "./LotTitle";
-import { TimelapsePlayer } from "./TimelapsePlayer";
+import { ProcessStudy } from "./ProcessStudy";
 import { LightboxModal, type ViewerTab } from "./LightboxModal";
 import { InquireModal } from "./InquireModal";
 import { ShowcaseModal } from "./ShowcaseModal";
@@ -187,7 +187,7 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
         </main>
 
         {/* Gothic Dagger Divider */}
-        <div id="process" className="divider">
+        <div className="divider">
           <div className="dline" />
           <svg width="220" height="34" aria-hidden="true">
             <use href="#ezpz-dagger" />
@@ -196,9 +196,9 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
         </div>
 
         {/* Process / Timelapse Cinema Stage */}
-        <section className="process" aria-label="Process">
+        <section id="process" className="process" aria-label="Process">
           <h2 className="silver-text">Process</h2>
-          <TimelapsePlayer />
+          <ProcessStudy />
         </section>
 
         {/* Minimal Footer */}
