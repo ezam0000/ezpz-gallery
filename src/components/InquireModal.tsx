@@ -10,6 +10,7 @@ export function InquireModal({ lot, onClose }: { lot?: Lot; onClose: () => void 
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmationSent, setConfirmationSent] = useState(false);
   const [refCode, setRefCode] = useState<string | null>(null);
 
   useEffect(() => {
@@ -50,10 +51,11 @@ export function InquireModal({ lot, onClose }: { lot?: Lot; onClose: () => void 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, email, note, website, lotId: lot?.id }),
       });
-      const data = (await res.json()) as { ok?: boolean; ref?: string; error?: string };
+      const data = (await res.json()) as { ok?: boolean; ref?: string; confirmationSent?: boolean; error?: string };
       if (!res.ok || !data.ok || !data.ref) {
         setError(data.error || "Unable to send.");
       } else {
+        setConfirmationSent(data.confirmationSent === true);
         setRefCode(data.ref);
       }
     } catch {
@@ -87,6 +89,7 @@ export function InquireModal({ lot, onClose }: { lot?: Lot; onClose: () => void 
             <div className="order-done vw-done">
               <div className="lot-no">ENQUIRY SENT</div>
               <div className="order-ref">{refCode}</div>
+              {!confirmationSent && <p role="status">We received your enquiry. Please keep this reference as we couldn’t send a confirmation email.</p>}
               <button type="button" className="btn btn-sm" onClick={onClose}>
                 {lot ? "BACK TO ART" : "BACK TO GALLERY"}
               </button>

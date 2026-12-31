@@ -1,3 +1,4 @@
+import { enquiryReceipt } from "@/lib/enquiryReceipt";
 import { getLotById } from "@/lib/lots";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
   const note = clean(data?.note);
   const lot = getLotById(clean(data?.lotId));
   if (!name || name.length > 120 || /[\r\n]/.test(name) ||
-    !/^[^\s@<>;,]+@[^\s@<>;,]+\.[^\s@<>;,]+$/.test(email) || email.length > 254 ||
+    !/^[a-z0-9_+.%\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/i.test(email) || email.length > 254 ||
     !note || note.length > 2000 || (data?.lotId && !lot) || data?.website) {
     return json({ ok: false, error: "Check your name, email and message." }, 400);
   }
@@ -62,6 +63,29 @@ export async function POST(req: Request) {
       return fail();
     }
     if (!(await result.json()).id) return fail();
-    return json({ ok: true, ref });
+    // The gallery already has the enquiry. Never prompt the visitor to resubmit
+    // a delivered enquiry when the separate receipt fails.
+    let confirmationSent = false;
+    try {
+      const receipt = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + process.env.RESEND_API_KEY,
+          "Content-Type": "application/json",
+          "Idempotency-Key": "receipt-" + ref,
+        },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({
+          from: process.env.ENQUIRY_FROM,
+          to: [email],
+          ...enquiryReceipt(lot, ref),
+        }),
+      });
+      confirmationSent = receipt.ok && Boolean((await receipt.json()).id);
+      if (!confirmationSent) console.warn("Receipt declined", receipt.status, ref);
+    } catch {
+      console.warn("Receipt unavailable", ref);
+    }
+    return json({ ok: true, ref, confirmationSent });
   } catch { return fail(); }
 }
