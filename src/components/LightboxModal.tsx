@@ -12,6 +12,7 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from "react";
 import type { Lot } from "@/lib/lots";
+import { InquireModal } from "./InquireModal";
 import { LotTitle } from "./LotTitle";
 import { ArWallViewer } from "./ArWallViewer";
 import { CameraArViewer } from "./CameraArViewer";
@@ -92,7 +93,7 @@ export function LightboxModal({
   const prev2Lot = lots[idxAt(-2)];
   const next2Lot = lots[idxAt(2)];
 
-  const [mode, setMode] = useState<"inspect" | "order" | "done">("inspect");
+  const [enquiring, setEnquiring] = useState(false);
   const [view, setView] = useState<ViewerTab>(() => {
     if (typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches && initialView === "ar") {
       return "art";
@@ -104,14 +105,8 @@ export function LightboxModal({
   );
   const [isDraggingMouse, setIsDraggingMouse] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [orderRef, setOrderRef] = useState<string | null>(null);
-  const [orderMsg, setOrderMsg] = useState<string>("REQUEST RECEIVED");
-  const [finish, setFinish] = useState<"unframed" | "framed">("unframed");
-
   // ── Physical 3-slide carousel (ART + WALL only; AR keeps native 3D drag/pinch) ──
-  const swipeEnabled = mode === "inspect" && view !== "ar" && !cameraOpen;
+  const swipeEnabled = !enquiring && view !== "ar" && !cameraOpen;
   const [hintVisible, setHintVisible] = useState(false);
 
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -645,22 +640,9 @@ export function LightboxModal({
     }
   };
 
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    line1: "",
-    city: "",
-    state: "",
-    postalCode: "",
-    countryCode: "US",
-  });
-
   useEffect(() => {
-    setMode("inspect");
-    setError(null);
-    setOrderRef(null);
+    setEnquiring(false);
     setCameraOpen(false);
-    setFinish("unframed");
   }, [lot.id]);
 
   // Lock page scroll while the viewer is open; restore on close.
@@ -679,54 +661,14 @@ export function LightboxModal({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (cameraOpen) return;
-        if (mode === "order") setMode("inspect");
-        else onClose();
-        return;
-      }
-      if (mode === "inspect") {
-        if (e.key === "ArrowLeft") animateToSlide(-1);
-        if (e.key === "ArrowRight") animateToSlide(1);
-      }
+      if (enquiring || cameraOpen) return;
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowLeft") animateToSlide(-1);
+      if (e.key === "ArrowRight") animateToSlide(1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, cameraOpen, onClose, animateToSlide]);
-
-  const handleOrderSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/order", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          lotId: lot.id,
-          finish,
-          ...form,
-        }),
-      });
-      const data = (await res.json()) as {
-        ok?: boolean;
-        orderRef?: string;
-        message?: string;
-        error?: string;
-      };
-      if (!res.ok || !data.ok) {
-        setError(data.error || "Unable to submit order.");
-      } else {
-        setOrderRef(data.orderRef || "EZPZ");
-        setOrderMsg(data.message || "REQUEST RECEIVED");
-        setMode("done");
-      }
-    } catch {
-      setError("Network error. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  }, [enquiring, cameraOpen, onClose, animateToSlide]);
 
   const slides: { slot: "prev" | "current" | "next"; item: Lot }[] = [
     { slot: "prev", item: prevLot },
@@ -735,6 +677,10 @@ export function LightboxModal({
   ];
 
   const pad = (n: number) => String(n).padStart(2, "0");
+
+  if (enquiring) {
+    return <InquireModal lot={lot} onClose={() => setEnquiring(false)} />;
+  }
 
   return (
     <div
@@ -763,7 +709,7 @@ export function LightboxModal({
         </button>
       </header>
 
-      {mode === "inspect" ? (
+
         <div className={`vw-main ${view === "wall" ? "is-wall" : ""} ${view === "ar" ? "is-ar" : ""}`}>
           <div
             ref={stageRef}
@@ -901,8 +847,8 @@ export function LightboxModal({
             </div>
 
             {view !== "ar" ? (
-              <button type="button" className="btn btn-primary vw-action" onClick={() => setMode("order")}>
-                ORDER PRINT
+              <button type="button" className="btn btn-primary vw-action" onClick={() => setEnquiring(true)}>
+                ENQUIRE
               </button>
             ) : (
               <button type="button" className="btn btn-primary vw-action" onClick={() => setCameraOpen(true)}>
@@ -911,123 +857,6 @@ export function LightboxModal({
             )}
           </div>
         </div>
-      ) : (
-        <div className="vw-sheet" onClick={onClose}>
-          <div className="vw-sheet-inner" onClick={(e) => e.stopPropagation()}>
-            {mode === "order" ? (
-              <>
-                <button type="button" className="vw-back vw-back-art" onClick={() => setMode("inspect")}>
-                  <span aria-hidden="true">←</span> BACK TO ART
-                </button>
-
-                <div className="vw-title-row">
-                  <h2 className="vw-title">
-                    <LotTitle lot={lot} />
-                  </h2>
-                </div>
-
-                <form className="order-form" onSubmit={handleOrderSubmit}>
-                  <div className="order-finish" role="radiogroup" aria-label="Finish">
-                    {(["unframed", "framed"] as const).map((f) => (
-                      <button
-                        key={f}
-                        type="button"
-                        role="radio"
-                        aria-checked={finish === f}
-                        className={`order-finish-item ${finish === f ? "is-active" : ""}`}
-                        onClick={() => setFinish(f)}
-                      >
-                        {f.toUpperCase()}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    className="field"
-                    type="text"
-                    placeholder="NAME"
-                    autoComplete="name"
-                    required
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  />
-                  <input
-                    className="field"
-                    type="email"
-                    placeholder="EMAIL"
-                    autoComplete="email"
-                    required
-                    value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  />
-                  <input
-                    className="field"
-                    type="text"
-                    placeholder="STREET ADDRESS"
-                    autoComplete="street-address"
-                    required
-                    value={form.line1}
-                    onChange={(e) => setForm({ ...form, line1: e.target.value })}
-                  />
-                  <div className="field-row">
-                    <input
-                      className="field"
-                      type="text"
-                      placeholder="CITY"
-                      autoComplete="address-level2"
-                      required
-                      value={form.city}
-                      onChange={(e) => setForm({ ...form, city: e.target.value })}
-                    />
-                    <input
-                      className="field"
-                      type="text"
-                      placeholder="STATE"
-                      autoComplete="address-level1"
-                      value={form.state}
-                      onChange={(e) => setForm({ ...form, state: e.target.value })}
-                    />
-                  </div>
-                  <div className="field-row">
-                    <input
-                      className="field"
-                      type="text"
-                      placeholder="POSTAL"
-                      autoComplete="postal-code"
-                      required
-                      value={form.postalCode}
-                      onChange={(e) => setForm({ ...form, postalCode: e.target.value })}
-                    />
-                    <input
-                      className="field"
-                      type="text"
-                      placeholder="COUNTRY (US)"
-                      autoComplete="country"
-                      maxLength={2}
-                      required
-                      value={form.countryCode}
-                      onChange={(e) => setForm({ ...form, countryCode: e.target.value.toUpperCase() })}
-                    />
-                  </div>
-
-                  {error && <div className="form-err">{error}</div>}
-
-                  <button type="submit" className="btn btn-primary vw-order-btn" disabled={submitting}>
-                    {submitting ? "SENDING" : "CONFIRM"}
-                  </button>
-                </form>
-              </>
-            ) : (
-              <div className="order-done vw-done">
-                <div className="lot-no">{orderMsg}</div>
-                <div className="order-ref">{orderRef}</div>
-                <button type="button" className="btn btn-sm" onClick={onClose}>
-                  BACK TO GALLERY
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
       {cameraOpen && <CameraArViewer lot={lot} onClose={() => setCameraOpen(false)} />}
     </div>
   );

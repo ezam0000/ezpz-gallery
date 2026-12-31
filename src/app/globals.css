@@ -2767,3 +2767,5 @@ html:has(#process:target) { scroll-behavior: auto; }
   #process .screen:fullscreen { max-height: none; }
   #process .process-works { margin-bottom: 12px; }
 }
+
+.enquiry-status { font: 17px/1.5 Georgia, serif; color: var(--graphite); }

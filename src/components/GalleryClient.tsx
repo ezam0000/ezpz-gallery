@@ -115,7 +115,7 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
                 setInquireOpen(true);
               }}
             >
-              INQUIRE
+              ENQUIRE
             </a>
             <button
               type="button"
@@ -215,7 +215,7 @@ export function GalleryClient({ lots }: { lots: Lot[] }) {
             className="btn"
             onClick={() => setInquireOpen(true)}
           >
-            INQUIRE
+            ENQUIRE
           </button>
         </footer>
       </div>

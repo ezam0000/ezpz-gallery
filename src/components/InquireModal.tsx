@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { Lot } from "@/lib/lots";
 
-export function InquireModal({ onClose }: { onClose: () => void }) {
+export function InquireModal({ lot, onClose }: { lot?: Lot; onClose: () => void }) {
+  const [ready, setReady] = useState<boolean | null>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
@@ -28,21 +30,31 @@ export function InquireModal({ onClose }: { onClose: () => void }) {
     };
   }, [onClose]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/inquire", { cache: "no-store", signal: controller.signal })
+      .then(async response => setReady(response.ok && (await response.json()).available === true))
+      .catch(() => { if (!controller.signal.aborted) setReady(false); });
+    return () => controller.abort();
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+    const website = new FormData(e.currentTarget as HTMLFormElement).get("website");
     setSubmitting(true);
     setError(null);
     try {
       const res = await fetch("/api/inquire", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, note }),
+        body: JSON.stringify({ name, email, note, website, lotId: lot?.id }),
       });
       const data = (await res.json()) as { ok?: boolean; ref?: string; error?: string };
-      if (!res.ok || !data.ok) {
+      if (!res.ok || !data.ok || !data.ref) {
         setError(data.error || "Unable to send.");
       } else {
-        setRefCode(data.ref || "INQ");
+        setRefCode(data.ref);
       }
     } catch {
       setError("Network error.");
@@ -56,11 +68,11 @@ export function InquireModal({ onClose }: { onClose: () => void }) {
       className="viewer"
       role="dialog"
       aria-modal="true"
-      aria-label="Inquire"
+      aria-label="Enquire"
       onClick={onClose}
     >
       <header className="vw-top" onClick={(e) => e.stopPropagation()}>
-        <button type="button" className="vw-back" onClick={onClose} aria-label="Back to gallery">
+        <button type="button" className="vw-back" onClick={onClose} aria-label={lot ? "Back to artwork" : "Back to gallery"}>
           <span aria-hidden="true">←</span>
         </button>
         <img className="chop-sm" src="/assets/ezpz-chop-ink.png" alt="EZPZ" />
@@ -73,22 +85,29 @@ export function InquireModal({ onClose }: { onClose: () => void }) {
         <div className="vw-sheet-inner" onClick={(e) => e.stopPropagation()}>
           {refCode ? (
             <div className="order-done vw-done">
-              <div className="lot-no">INQUIRY RECEIVED</div>
+              <div className="lot-no">ENQUIRY SENT</div>
               <div className="order-ref">{refCode}</div>
               <button type="button" className="btn btn-sm" onClick={onClose}>
-                BACK TO GALLERY
+                {lot ? "BACK TO ART" : "BACK TO GALLERY"}
               </button>
             </div>
           ) : (
             <>
               <div className="vw-title-row">
-                <h2 className="vw-title">inquire</h2>
+                {lot && <span className="vw-lot">{lot.lotCode}</span>}
+                <h2 className="vw-title">{lot?.title ?? "enquire"}</h2>
               </div>
+              {!ready ? (
+                <p role="status" className="enquiry-status">
+                  {ready === null ? "Loading…" : "Enquiries are temporarily on hold."}
+                </p>
+              ) : (
               <form className="order-form" onSubmit={handleSubmit}>
+                <input hidden name="website" tabIndex={-1} autoComplete="off" />
                 <input
                   className="field"
                   type="text"
-                  placeholder="NAME"
+                  aria-label="Name" maxLength={120} placeholder="NAME"
                   autoComplete="name"
                   required
                   value={name}
@@ -97,7 +116,7 @@ export function InquireModal({ onClose }: { onClose: () => void }) {
                 <input
                   className="field"
                   type="email"
-                  placeholder="EMAIL"
+                  aria-label="Email" maxLength={254} placeholder="EMAIL"
                   autoComplete="email"
                   required
                   value={email}
@@ -105,17 +124,18 @@ export function InquireModal({ onClose }: { onClose: () => void }) {
                 />
                 <textarea
                   className="field field-area"
-                  placeholder="LOT / EDITION / NOTE"
+                  aria-label="Message" maxLength={2000} placeholder="MESSAGE"
                   rows={4}
                   required
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                 />
-                {error && <div className="form-err">{error}</div>}
+                {error && <div role="alert" className="form-err">{error}</div>}
                 <button type="submit" className="btn btn-primary vw-order-btn" disabled={submitting}>
                   {submitting ? "SENDING" : "SEND"}
                 </button>
               </form>
+              )}
             </>
           )}
         </div>
